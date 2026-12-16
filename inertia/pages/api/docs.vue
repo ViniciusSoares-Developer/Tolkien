@@ -6,6 +6,10 @@ import CodeBlock from '~/components/code_block.vue'
 import AppLayout from '~/layouts/app.vue'
 import {
   EXAMPLE_KEY,
+  callSocketAuthExample,
+  callSocketCloseCodes,
+  callSocketControl,
+  callSocketNodeExample,
   errorCodes,
   pubsubCliExample,
   pubsubEnvelopeExample,
@@ -102,6 +106,11 @@ const errorExample = JSON.stringify(
                 </a>
               </li>
             </ul>
+          </li>
+          <li>
+            <a href="#ligacoes-ws" class="font-medium text-highlighted hover:text-primary">
+              WebSocket das ligações
+            </a>
           </li>
         </ul>
       </nav>
@@ -304,6 +313,104 @@ const errorExample = JSON.stringify(
             :endpoint="endpoint"
             :base-url="baseUrl"
           />
+        </section>
+
+        <!-- WebSocket das ligações -->
+        <section id="ligacoes-ws" class="scroll-mt-20 space-y-4">
+          <h2 class="flex items-center gap-2 text-xl font-semibold text-highlighted">
+            <UIcon name="i-lucide-audio-lines" class="size-5 text-primary" /> WebSocket das ligações
+          </h2>
+          <p class="max-w-3xl text-muted">
+            O áudio e o vídeo de uma chamada passam por um WebSocket em
+            <code class="font-mono text-highlighted">/api/v1/calls/ws</code>. Ligue ou atenda pelas
+            rotas de ligação e abra o <code class="font-mono text-highlighted">socketUrl</code>
+            devolvido. É o servidor quem fala com o WhatsApp: o seu sistema só manda e recebe a
+            mídia. Um cliente por chamada; se ninguém estiver ligado por 20 s, a chamada é
+            encerrada.
+          </p>
+
+          <div class="grid gap-4 xl:grid-cols-2">
+            <CodeBlock :code="callSocketAuthExample(baseUrl)" label="Conectar" />
+            <div class="overflow-hidden rounded-lg ring-1 ring-default">
+              <table class="w-full text-sm">
+                <thead class="bg-elevated/60 text-left text-xs text-muted">
+                  <tr>
+                    <th class="px-3 py-2 font-medium">Mensagem binária</th>
+                    <th class="px-3 py-2 font-medium">Formato</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-default align-top">
+                  <tr>
+                    <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-highlighted">
+                      Áudio (byte 0 = 1)
+                    </td>
+                    <td class="px-3 py-2 text-muted">
+                      Bytes 1–1920: 960 amostras PCM s16le, mono, 16 kHz (60 ms). Nos dois sentidos.
+                      Envie um quadro a cada 60 ms; tamanhos diferentes são ignorados.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-highlighted">
+                      Vídeo (byte 0 = 2)
+                    </td>
+                    <td class="px-3 py-2 text-muted">
+                      Byte 1: flags (bit 0 = keyframe). Bytes 2–5: timestamp 90 kHz (uint32 big
+                      endian). Byte 6: rotação em quartos de volta (0–3). Bytes 7…: uma imagem H.264
+                      Constrained Baseline em Annex-B, 15 fps.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="overflow-hidden rounded-lg ring-1 ring-default">
+            <p class="bg-elevated/60 px-3 py-2 text-xs font-medium text-highlighted">
+              Mensagens de texto (JSON de controle)
+            </p>
+            <table class="w-full text-sm">
+              <tbody class="divide-y divide-default">
+                <tr v-for="m in callSocketControl" :key="m.message" class="align-top">
+                  <td class="w-36 px-3 py-2 text-xs whitespace-nowrap text-dimmed">
+                    {{ m.direction }}
+                  </td>
+                  <td class="px-3 py-2">
+                    <code class="block font-mono text-xs break-all text-highlighted">{{
+                      m.message
+                    }}</code>
+                    <p class="mt-1 text-muted">{{ m.description }}</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid gap-4 xl:grid-cols-2">
+            <CodeBlock :code="callSocketNodeExample(baseUrl)" label="Node.js (ws)" />
+            <div class="self-start overflow-hidden rounded-lg ring-1 ring-default">
+              <table class="w-full text-sm">
+                <thead class="bg-elevated/60 text-left text-xs text-muted">
+                  <tr>
+                    <th class="px-3 py-2 font-medium">Fechamento</th>
+                    <th class="px-3 py-2 font-medium">Quando</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-default">
+                  <tr v-for="c in callSocketCloseCodes" :key="c.code">
+                    <td class="px-3 py-1.5 font-mono text-xs text-highlighted">{{ c.code }}</td>
+                    <td class="px-3 py-1.5 text-muted">{{ c.description }}</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3 py-1.5 font-mono text-xs text-highlighted">HTTP 4xx</td>
+                    <td class="px-3 py-1.5 text-muted">
+                      Recusado antes de abrir (chave inválida, chamada inexistente), com o corpo de
+                      erro da API.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
       </div>
     </div>

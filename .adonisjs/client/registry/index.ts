@@ -350,6 +350,48 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"chats"],[1,"jid"],[0,"read"]],
     types: placeholder as Registry['api.v1.connections.chats.read']['types'],
   },
+  'api.v1.connections.calls.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/connections/:key/calls',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"calls"]],
+    types: placeholder as Registry['api.v1.connections.calls.index']['types'],
+  },
+  'api.v1.connections.calls.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:key/calls',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"calls"]],
+    types: placeholder as Registry['api.v1.connections.calls.store']['types'],
+  },
+  'api.v1.connections.calls.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/connections/:key/calls/:callId',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"calls"],[1,"callId"]],
+    types: placeholder as Registry['api.v1.connections.calls.show']['types'],
+  },
+  'api.v1.connections.calls.answer': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:key/calls/:callId/answer',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"calls"],[1,"callId"],[0,"answer"]],
+    types: placeholder as Registry['api.v1.connections.calls.answer']['types'],
+  },
+  'api.v1.connections.calls.reject': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:key/calls/:callId/reject',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"calls"],[1,"callId"],[0,"reject"]],
+    types: placeholder as Registry['api.v1.connections.calls.reject']['types'],
+  },
+  'api.v1.connections.calls.hangup': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:key/calls/:callId/hangup',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"calls"],[1,"callId"],[0,"hangup"]],
+    types: placeholder as Registry['api.v1.connections.calls.hangup']['types'],
+  },
+  'api.v1.connections.calls.token': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:key/calls/:callId/token',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"calls"],[1,"callId"],[0,"token"]],
+    types: placeholder as Registry['api.v1.connections.calls.token']['types'],
+  },
   'api.v1.media': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/media/:id',

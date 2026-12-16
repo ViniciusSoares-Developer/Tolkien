@@ -42,6 +42,15 @@ export interface ApiDefinition {
           update: typeof routes['api.v1.connections.chats.update']
           read: typeof routes['api.v1.connections.chats.read']
         }
+        calls: {
+          index: typeof routes['api.v1.connections.calls.index']
+          store: typeof routes['api.v1.connections.calls.store']
+          show: typeof routes['api.v1.connections.calls.show']
+          answer: typeof routes['api.v1.connections.calls.answer']
+          reject: typeof routes['api.v1.connections.calls.reject']
+          hangup: typeof routes['api.v1.connections.calls.hangup']
+          token: typeof routes['api.v1.connections.calls.token']
+        }
       }
       media: typeof routes['api.v1.media']
     }

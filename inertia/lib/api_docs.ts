@@ -111,6 +111,36 @@ const sentMessage = (type: string, chatJid = JID) => ({
   },
 })
 
+const CALL_ID = 'A1B2C3D4E5F60718293A4B5C6D7E8F90'
+const callIdParam: Field = {
+  name: 'callId',
+  type: 'string',
+  required: true,
+  description: 'ID da chamada (da listagem, do evento call.incoming ou de quando você ligou).',
+}
+const callInfo = {
+  id: CALL_ID,
+  key: KEY,
+  direction: 'outgoing',
+  peerJid: JID,
+  peerName: 'Maria',
+  isVideo: false,
+  isGroup: false,
+  status: 'ringing',
+  sendingVideo: false,
+  recording: false,
+  muted: false,
+  startedAt: '2026-12-16T14:00:00.000Z',
+  activeAt: null,
+  attached: false,
+}
+const callGrant = {
+  call: callInfo,
+  token: 'q8m1Zr0b7rW3k9yXv2cP4tLh6nS5dJfA',
+  tokenExpiresInMs: 60000,
+  socketUrl: 'wss://seu-servidor/api/v1/calls/ws?token=q8m1Zr0b7rW3k9yXv2cP4tLh6nS5dJfA',
+}
+
 /* ------------------------------ Campos comuns ------------------------------ */
 
 const toField: Field = {
@@ -1527,7 +1557,259 @@ export const sections: Section[] = [
       },
     ],
   },
+  {
+    id: 'calls',
+    title: 'Ligações de voz e vídeo',
+    description:
+      'Faça, atenda e encerre ligações. Estas rotas devolvem um token; com ele o seu sistema abre o WebSocket da chamada para enviar e receber o áudio e o vídeo (veja "WebSocket das ligações" abaixo). Chamadas recebidas chegam pelo Pub/Sub (call.incoming) ou pela listagem.',
+    icon: 'i-lucide-phone',
+    endpoints: [
+      {
+        id: 'calls-place',
+        method: 'POST',
+        path: '/connections/{key}/calls',
+        title: 'Ligar',
+        description:
+          'Liga para um contato. Abra o WebSocket com o socketUrl devolvido em até 20 s: sem cliente ligado à mídia, a chamada é encerrada.',
+        pathParams: [keyParam],
+        body: [
+          {
+            ...toField,
+            description:
+              'Número com DDI (ex.: 5511988887777) ou JID do contato. Ligações em grupo não são suportadas.',
+          },
+          { name: 'video', type: 'boolean', description: 'Ligação de vídeo. Padrão: false.' },
+        ],
+        example: { body: { to: '5511988887777', video: false } },
+        response: { status: 201, body: { data: callGrant } },
+        notes: [
+          'O token vale 60 s e só uma vez. Para reabrir o WebSocket (ex.: caiu a rede), peça outro em /token.',
+        ],
+      },
+      {
+        id: 'calls-list',
+        method: 'GET',
+        path: '/connections/{key}/calls',
+        title: 'Chamadas tocando e em andamento',
+        description:
+          'Chamadas recebidas esperando resposta (ringing) e chamadas no ar (active). Recebidas não atendidas somem depois de 90 s.',
+        pathParams: [keyParam],
+        example: {},
+        response: {
+          status: 200,
+          body: {
+            data: {
+              enabled: true,
+              ringing: [
+                {
+                  id: 'A1B2C3D4E5F60718293A4B5C6D7E8F90',
+                  key: KEY,
+                  peerJid: JID,
+                  peerName: 'Maria',
+                  isVideo: true,
+                  isGroup: false,
+                  at: '2026-12-16T14:00:00.000Z',
+                },
+              ],
+              active: [callInfo],
+            },
+          },
+        },
+      },
+      {
+        id: 'calls-show',
+        method: 'GET',
+        path: '/connections/{key}/calls/{callId}',
+        title: 'Estado da chamada',
+        description: 'Uma chamada em andamento. Encerradas respondem 404 call_not_found.',
+        pathParams: [keyParam, callIdParam],
+        example: { params: { callId: CALL_ID } },
+        response: { status: 200, body: { data: callInfo } },
+      },
+      {
+        id: 'calls-answer',
+        method: 'POST',
+        path: '/connections/{key}/calls/{callId}/answer',
+        title: 'Atender',
+        description: 'Atende uma chamada que está tocando e devolve o token do WebSocket.',
+        pathParams: [keyParam, callIdParam],
+        body: [
+          {
+            name: 'video',
+            type: 'boolean',
+            description: 'Liga a câmera ao atender (só em chamadas de vídeo). Padrão: false.',
+          },
+        ],
+        example: { params: { callId: CALL_ID }, body: { video: true } },
+        response: {
+          status: 200,
+          body: {
+            data: {
+              ...callGrant,
+              call: { ...callInfo, direction: 'incoming', isVideo: true, sendingVideo: true },
+            },
+          },
+        },
+      },
+      {
+        id: 'calls-reject',
+        method: 'POST',
+        path: '/connections/{key}/calls/{callId}/reject',
+        title: 'Recusar',
+        description: 'Recusa, em todos os aparelhos da conta, uma chamada que está tocando.',
+        pathParams: [keyParam, callIdParam],
+        example: { params: { callId: CALL_ID } },
+        response: { status: 200, body: { data: { rejected: true } } },
+      },
+      {
+        id: 'calls-hangup',
+        method: 'POST',
+        path: '/connections/{key}/calls/{callId}/hangup',
+        title: 'Desligar',
+        description:
+          'Encerra uma chamada em andamento. Também dá para desligar pelo próprio WebSocket.',
+        pathParams: [keyParam, callIdParam],
+        example: { params: { callId: CALL_ID } },
+        response: { status: 200, body: { data: { ended: true } } },
+      },
+      {
+        id: 'calls-token',
+        method: 'POST',
+        path: '/connections/{key}/calls/{callId}/token',
+        title: 'Novo token do WebSocket',
+        description:
+          'Gera outro token para (re)abrir o WebSocket de uma chamada em andamento. Uma conexão nova substitui a anterior.',
+        pathParams: [keyParam, callIdParam],
+        example: { params: { callId: CALL_ID } },
+        response: { status: 200, body: { data: callGrant } },
+      },
+    ],
+  },
 ]
+
+/* ----------------------- WebSocket das ligações ----------------------- */
+
+export const CALL_SOCKET_PATH = '/calls/ws'
+
+export const callSocketControl: { direction: string; message: string; description: string }[] = [
+  {
+    direction: 'cliente → servidor',
+    message: '{ "type": "mute", "muted": true }',
+    description: 'Silencia (ou volta) o seu microfone.',
+  },
+  {
+    direction: 'cliente → servidor',
+    message: '{ "type": "camera", "on": true }',
+    description: 'Liga ou desliga o seu vídeo (também transforma uma ligação de voz em vídeo).',
+  },
+  {
+    direction: 'cliente → servidor',
+    message: '{ "type": "accept-video" }',
+    description: 'Aceita o pedido do contato para passar a ligação para vídeo.',
+  },
+  {
+    direction: 'cliente → servidor',
+    message: '{ "type": "keyframe" }',
+    description: 'Pede um keyframe do vídeo do contato (ex.: o decodificador perdeu imagens).',
+  },
+  {
+    direction: 'cliente → servidor',
+    message: '{ "type": "hangup" }',
+    description: 'Desliga a chamada.',
+  },
+  {
+    direction: 'servidor → cliente',
+    message: '{ "type": "call", "call": { ... } }',
+    description:
+      'Estado da chamada (mesmo formato de GET /calls/{callId}). Vem ao conectar e a cada mudança.',
+  },
+  {
+    direction: 'servidor → cliente',
+    message: '{ "type": "keyframe" }',
+    description: 'Envie um keyframe (com SPS/PPS) no próximo quadro de vídeo.',
+  },
+  {
+    direction: 'servidor → cliente',
+    message: '{ "type": "video-upgrade-request" }',
+    description: 'O contato quer passar para vídeo: responda com accept-video ou ignore.',
+  },
+  {
+    direction: 'servidor → cliente',
+    message: '{ "type": "peer-video", "state": "enabled" }',
+    description: 'O contato ligou, pausou ou desligou a câmera.',
+  },
+  {
+    direction: 'servidor → cliente',
+    message: '{ "type": "error", "message": "..." }',
+    description: 'Um comando falhou. A chamada continua.',
+  },
+  {
+    direction: 'servidor → cliente',
+    message: '{ "type": "ended", "reason": "peer", "detail": null, "durationSeconds": 42 }',
+    description: 'A chamada acabou; o servidor fecha o WebSocket em seguida (código 1000).',
+  },
+]
+
+export const callSocketCloseCodes: { code: number; description: string }[] = [
+  { code: 1000, description: 'Chamada encerrada.' },
+  { code: 4000, description: 'Outro cliente abriu o WebSocket desta chamada e assumiu.' },
+  { code: 4001, description: 'Token inválido, vencido, já usado, ou a chamada já acabou.' },
+]
+
+export function callSocketNodeExample(baseUrl: string) {
+  return [
+    `import WebSocket from 'ws'`,
+    ``,
+    `const API = '${baseUrl}'`,
+    `const headers = { Authorization: \`Bearer \${process.env.API_KEY}\`, 'Content-Type': 'application/json' }`,
+    ``,
+    `// 1. Liga (ou atende: POST /connections/{key}/calls/{callId}/answer)`,
+    `const response = await fetch(\`\${API}/connections/${KEY}/calls\`, {`,
+    `  method: 'POST',`,
+    `  headers,`,
+    `  body: JSON.stringify({ to: '5511988887777' }),`,
+    `})`,
+    `const { data } = await response.json()`,
+    ``,
+    `// 2. Abre a mídia em até 20 s`,
+    `const ws = new WebSocket(data.socketUrl)`,
+    ``,
+    `ws.on('message', (message, isBinary) => {`,
+    `  if (!isBinary) {`,
+    `    const event = JSON.parse(message.toString())`,
+    `    if (event.type === 'call') console.log('status:', event.call.status)`,
+    `    if (event.type === 'ended') console.log('fim:', event.reason, event.durationSeconds)`,
+    `    return`,
+    `  }`,
+    `  if (message[0] === 1) {`,
+    `    const pcm = message.subarray(1) // 960 amostras s16le, 16 kHz, mono (60 ms)`,
+    `    // ...toque, grave ou mande para a sua IA de voz`,
+    `  }`,
+    `})`,
+    ``,
+    `// 3. Envia o seu áudio: um quadro de 60 ms por mensagem, no ritmo real`,
+    `function sendAudio(pcm /* Int16Array(960) */) {`,
+    `  const frame = Buffer.alloc(1 + 1920)`,
+    `  frame[0] = 1`,
+    `  Buffer.from(pcm.buffer, pcm.byteOffset, 1920).copy(frame, 1)`,
+    `  if (ws.readyState === WebSocket.OPEN) ws.send(frame)`,
+    `}`,
+    ``,
+    `// Desligar: ws.send(JSON.stringify({ type: 'hangup' }))`,
+  ].join('\n')
+}
+
+export function callSocketAuthExample(baseUrl: string) {
+  const ws = baseUrl.replace(/^http/, 'ws')
+  return [
+    `# Com o token das rotas de ligação (funciona até no navegador)`,
+    `${ws}${CALL_SOCKET_PATH}?token=<token>`,
+    ``,
+    `# Ou direto com a chave da API, de servidor para servidor`,
+    `${ws}${CALL_SOCKET_PATH}?callId=<callId>&key=<key>`,
+    `Authorization: Bearer <API_KEY>`,
+  ].join('\n')
+}
 
 /* --------------------------------- Erros ---------------------------------- */
 
@@ -1570,6 +1852,16 @@ export const errorCodes: { code: string; status: number; description: string }[]
   { code: 'chat_not_found', status: 404, description: 'Chat não encontrado.' },
   { code: 'qr_not_available', status: 404, description: 'Não há QR code no momento.' },
   { code: 'media_not_found', status: 404, description: 'Mídia não baixada ou arquivo ausente.' },
+  {
+    code: 'call_not_found',
+    status: 404,
+    description: 'Chamada não está tocando nem em andamento nesta conexão.',
+  },
+  {
+    code: 'calls_disabled',
+    status: 503,
+    description: 'Ligações desligadas no servidor (WHATSAPP_CALLS_ENABLED=false).',
+  },
   { code: 'route_not_found', status: 404, description: 'Rota inexistente.' },
   { code: 'timeout', status: 504, description: 'O WhatsApp não respondeu a tempo.' },
   { code: 'internal_error', status: 500, description: 'Erro inesperado no servidor.' },
@@ -1582,6 +1874,7 @@ const fillPath = (path: string, params: Record<string, string> = {}) =>
     .replace('{key}', params.key ?? KEY)
     .replace('{jid}', encodeURIComponent(params.jid ?? JID))
     .replace('{id}', params.id ?? '')
+    .replace('{callId}', params.callId ?? CALL_ID)
 
 export function exampleUrl(baseUrl: string, endpoint: Endpoint, example: Example) {
   const query = example.query ? `?${example.query}` : ''
@@ -1747,6 +2040,31 @@ export const pubsubEvents: { group: string; events: PubSubEvent[] }[] = [
         event: 'call',
         description: 'Chamada recebida, aceita, recusada ou encerrada.',
         data: '[{ id, chatJid, from, groupJid, isVideo, isGroup, status, offline, date }]',
+      },
+    ],
+  },
+  {
+    group: 'Ligações pela API e pela interface',
+    events: [
+      {
+        event: 'call.incoming',
+        description: 'Chamada tocando que pode ser atendida pela API (POST .../calls/{id}/answer).',
+        data: '{ id, from, callerPn, name, isVideo, isGroup, groupJid }',
+      },
+      {
+        event: 'call.state',
+        description: 'A chamada atendida ou feita aqui mudou de status (ringing, active...).',
+        data: '{ id, status, direction, peer }',
+      },
+      {
+        event: 'call.ended',
+        description: 'A chamada atendida ou feita aqui terminou.',
+        data: '{ id, direction, peer, reason, detail, durationSeconds }',
+      },
+      {
+        event: 'call.recorded',
+        description: 'A gravação da chamada foi salva (conexões com recordCalls).',
+        data: '{ id, direction, peer, durationSeconds, size, video }',
       },
     ],
   },

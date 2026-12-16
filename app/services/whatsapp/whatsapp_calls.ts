@@ -31,7 +31,8 @@ import { realtime } from './whatsapp_realtime.js'
  *
  * O servidor é quem participa da chamada (baileys-voip, um `CallManager` por
  * socket do WhatsApp). O navegador só captura e reproduz a mídia, trocada
- * por um WebSocket próprio da chamada (`/whatsapp-calls/ws`):
+ * por um WebSocket próprio da chamada (`/whatsapp-calls/ws` na interface,
+ * `/api/v1/calls/ws` na API; o protocolo é o mesmo):
  *
  *  - áudio: PCM s16le, mono, 16 kHz, um quadro de 60 ms (960 amostras) por
  *    mensagem, nos dois sentidos. Entra direto no motor da chamada, sem
@@ -430,15 +431,25 @@ export class WhatsappCalls {
     this.dropRinging(callId)
   }
 
-  async hangup(callId: string) {
+  /** Chamada em andamento; com `key`, só se for dessa conexão. */
+  private requireSession(callId: string, key?: string) {
     const session = this.sessions.get(callId)
-    if (!session) throw callNotFound()
-    await session.call.hangup()
+    if (!session || (key !== undefined && session.key !== key)) throw callNotFound()
+    return session
   }
 
-  /** Token de uso único para o navegador abrir o WebSocket da chamada. */
-  issueToken(callId: string) {
-    if (!this.sessions.has(callId)) throw callNotFound()
+  /** Chamada em andamento no formato das telas e da API. */
+  get(callId: string, key?: string): CallInfo {
+    return this.info(this.requireSession(callId, key))
+  }
+
+  async hangup(callId: string, key?: string) {
+    await this.requireSession(callId, key).call.hangup()
+  }
+
+  /** Token de uso único para o navegador (ou cliente da API) abrir o WebSocket da chamada. */
+  issueToken(callId: string, key?: string) {
+    this.requireSession(callId, key)
     const now = Date.now()
     for (const [token, entry] of this.tokens) if (entry.expiresAt < now) this.tokens.delete(token)
     const token = randomBytes(24).toString('base64url')

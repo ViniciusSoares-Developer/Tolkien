@@ -415,3 +415,16 @@ export const aiSettingsValidator = vine.create({
   /** Instruções próprias para a análise das ligações. */
   callAnalysisPrompt: vine.string().trim().maxLength(8_000).nullable().optional(),
 })
+
+/* -------------------------------- Ligações -------------------------------- */
+
+/** Ligar: destino (número com DDI ou JID de contato) e se é de vídeo. */
+export const callPlaceValidator = vine.create({
+  to: vine.string().trim().minLength(5).maxLength(255),
+  video: vine.boolean().optional(),
+})
+
+/** Atender: liga a câmera (só em chamadas de vídeo). */
+export const callAnswerValidator = vine.create({
+  video: vine.boolean().optional(),
+})

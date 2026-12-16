@@ -13,6 +13,7 @@ import router from '@adonisjs/core/services/router'
 
 const WhatsappCallsController = () => import('#controllers/whatsapp_calls_controller')
 const LogsController = () => import('#controllers/logs_controller')
+const ApiCallsController = () => import('#controllers/api_calls_controller')
 
 router.on('/').renderInertia('home', {}).as('home')
 
@@ -119,6 +120,15 @@ router
         router.patch('/chats/:jid', [controllers.ApiChats, 'update']).as('chats.update')
         router.get('/chats/:jid/messages', [controllers.ApiMessages, 'index']).as('messages.index')
         router.post('/chats/:jid/read', [controllers.ApiMessages, 'read']).as('chats.read')
+
+        // Ligações de voz/vídeo (a mídia vai pelo WebSocket /api/v1/calls/ws)
+        router.get('/calls', [ApiCallsController, 'index']).as('calls.index')
+        router.post('/calls', [ApiCallsController, 'store']).as('calls.store')
+        router.get('/calls/:callId', [ApiCallsController, 'show']).as('calls.show')
+        router.post('/calls/:callId/answer', [ApiCallsController, 'answer']).as('calls.answer')
+        router.post('/calls/:callId/reject', [ApiCallsController, 'reject']).as('calls.reject')
+        router.post('/calls/:callId/hangup', [ApiCallsController, 'hangup']).as('calls.hangup')
+        router.post('/calls/:callId/token', [ApiCallsController, 'token']).as('calls.token')
       })
       .prefix('/connections/:key')
       .as('connections')

@@ -61,6 +61,13 @@ export type ScannedRoutes = {
     'api.v1.connections.chats.update': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'api.v1.connections.messages.index': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'api.v1.connections.chats.read': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'api.v1.connections.calls.index': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
+    'api.v1.connections.calls.store': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
+    'api.v1.connections.calls.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
+    'api.v1.connections.calls.answer': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
+    'api.v1.connections.calls.reject': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
+    'api.v1.connections.calls.hangup': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
+    'api.v1.connections.calls.token': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
     'api.v1.media': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'event_stream': { paramsTuple?: []; params?: {} }
     'subscribe': { paramsTuple?: []; params?: {} }
@@ -88,6 +95,8 @@ export type ScannedRoutes = {
     'api.v1.connections.messages.search': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.chats.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'api.v1.connections.messages.index': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'api.v1.connections.calls.index': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
+    'api.v1.connections.calls.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
     'api.v1.media': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'event_stream': { paramsTuple?: []; params?: {} }
   }
@@ -113,6 +122,8 @@ export type ScannedRoutes = {
     'api.v1.connections.messages.search': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.chats.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'api.v1.connections.messages.index': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'api.v1.connections.calls.index': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
+    'api.v1.connections.calls.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
     'api.v1.media': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'event_stream': { paramsTuple?: []; params?: {} }
   }
@@ -143,6 +154,11 @@ export type ScannedRoutes = {
     'api.v1.connections.checkNumbers': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.messages.store': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.chats.read': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'api.v1.connections.calls.store': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
+    'api.v1.connections.calls.answer': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
+    'api.v1.connections.calls.reject': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
+    'api.v1.connections.calls.hangup': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
+    'api.v1.connections.calls.token': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
     'subscribe': { paramsTuple?: []; params?: {} }
     'unsubscribe': { paramsTuple?: []; params?: {} }
   }

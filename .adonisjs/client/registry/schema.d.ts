@@ -749,6 +749,97 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['read']>>>
     }
   }
+  'api.v1.connections.calls.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/connections/:key/calls'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { key: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['index']>>>
+    }
+  }
+  'api.v1.connections.calls.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/connections/:key/calls'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/api').callPlaceValidator)>>
+      paramsTuple: [ParamValue]
+      params: { key: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/api').callPlaceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.connections.calls.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/connections/:key/calls/:callId'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { key: ParamValue; callId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['show']>>>
+    }
+  }
+  'api.v1.connections.calls.answer': {
+    methods: ["POST"]
+    pattern: '/api/v1/connections/:key/calls/:callId/answer'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/api').callAnswerValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { key: ParamValue; callId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/api').callAnswerValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['answer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['answer']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['answer']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.connections.calls.reject': {
+    methods: ["POST"]
+    pattern: '/api/v1/connections/:key/calls/:callId/reject'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { key: ParamValue; callId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['reject']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['reject']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['reject']>>>
+    }
+  }
+  'api.v1.connections.calls.hangup': {
+    methods: ["POST"]
+    pattern: '/api/v1/connections/:key/calls/:callId/hangup'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { key: ParamValue; callId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['hangup']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['hangup']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['hangup']>>>
+    }
+  }
+  'api.v1.connections.calls.token': {
+    methods: ["POST"]
+    pattern: '/api/v1/connections/:key/calls/:callId/token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { key: ParamValue; callId: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['token']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['token']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_calls_controller').default['token']>>>
+    }
+  }
   'api.v1.media': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/media/:id'

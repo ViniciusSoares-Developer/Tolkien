@@ -4,6 +4,7 @@
  */
 
 export const controllers = {
+  ApiCalls: () => import('#controllers/api_calls_controller'),
   ApiChats: () => import('#controllers/api_chats_controller'),
   ApiConnections: () => import('#controllers/api_connections_controller'),
   ApiDocs: () => import('#controllers/api_docs_controller'),
