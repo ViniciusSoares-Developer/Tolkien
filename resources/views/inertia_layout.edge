@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#007b47" />
+    <title data-inertia>
+      Tolkien
+    </title>
+
+    {{-- Aplica o tema salvo antes de pintar a tela (evita piscar claro/escuro) --}}
+    <script>
+      (function () {
+        var mode = localStorage.getItem('vueuse-color-scheme') || 'auto'
+        var dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+      })()
+    </script>
+
+    <link rel="preconnect" href="https://rsms.me/" />
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
+
+    @vite(['inertia/app.ts'])
+    @inertiaHead()
+    @stack('dumper')
+  </head>
+
+  <body class="antialiased">
+    @inertia({ class: 'isolate' })
+  </body>
+</html>

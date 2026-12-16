@@ -1,0 +1,131 @@
+name: tolkien
+
+services:
+  postgres:
+    image: postgres:19.0-alpine
+    container_name: postgres-tolkien
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-root}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-root}
+      POSTGRES_DB: ${DB_DATABASE:-app}
+    ports:
+      - "${DOCKER_DB_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18+: o volume vai em /var/lib/postgresql (os dados ficam em
+      # /var/lib/postgresql/<versão>/docker). Montar em .../data impede o start.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${DB_USER:-root}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8.12.2
+    container_name: redis-tolkien
+    restart: unless-stopped
+    ports:
+      - "${DOCKER_REDIS_PORT:-6379}:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongo:
+    image: mongo:8
+    container_name: mongo-tolkien
+    restart: unless-stopped
+    ports:
+      - "${DOCKER_MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      args:
+        WITH_FFMPEG: ${WITH_FFMPEG:-false}
+    image: tolkien:latest
+    container_name: tolkien
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Node
+      TZ: ${TZ:-UTC}
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3333
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+      # App (segredos vêm do .env)
+      APP_KEY: ${APP_KEY}
+      APP_ACCESS_KEY: ${APP_ACCESS_KEY}
+      API_KEY: ${API_KEY:-}
+      APP_URL: ${APP_PUBLIC_URL:-http://localhost:3333}
+
+      # Session
+      SESSION_DRIVER: cookie
+
+      # Database: dentro da rede do compose, nome do serviço e porta interna
+      # (sempre 5432, independente da porta exposta no host)
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      DB_DATABASE: ${DB_DATABASE:-app}
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+
+      # WhatsApp
+      # Vazia = o container gera uma no primeiro start e guarda no volume app_secrets
+      WHATSAPP_ENCRYPTION_KEY: ${WHATSAPP_ENCRYPTION_KEY:-}
+      WHATSAPP_MEDIA_PATH: storage/whatsapp
+      WHATSAPP_DOWNLOAD_HISTORY_MEDIA: ${WHATSAPP_DOWNLOAD_HISTORY_MEDIA:-true}
+      WHATSAPP_MEDIA_MAX_MB: ${WHATSAPP_MEDIA_MAX_MB:-100}
+      WHATSAPP_PUBSUB_ENABLED: ${WHATSAPP_PUBSUB_ENABLED:-true}
+      WHATSAPP_PUBSUB_PREFIX: ${WHATSAPP_PUBSUB_PREFIX:-whatsapp}
+      WHATSAPP_DEVICE_NAME: ${WHATSAPP_DEVICE_NAME:-Tolkien}
+      WHATSAPP_CALLS_ENABLED: ${WHATSAPP_CALLS_ENABLED:-true}
+
+      # Cache
+      CACHE_ENABLED: ${CACHE_ENABLED:-true}
+
+      # Log geral (MongoDB)
+      MONGODB_URL: ${DOCKER_MONGODB_URL:-mongodb://mongo:27017}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-tolkien}
+      LOGS_RETENTION_DAYS: ${LOGS_RETENTION_DAYS:-30}
+      LOGS_APP_LEVEL: ${LOGS_APP_LEVEL:-info}
+    ports:
+      # Porta no host. Troque APP_PORT no .env se a 3333 estiver em uso (ex.: npm run dev)
+      - "${APP_PORT:-3333}:3333"
+    volumes:
+      - app_storage:/app/storage
+      - app_secrets:/app/secrets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  mongo_data:
+  app_storage:
+  app_secrets:

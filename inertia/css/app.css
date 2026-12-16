@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+/* Arquivos que o Tailwind deve escanear */
+@source '../**/*.{vue,ts}';
+
+/* Paleta da marca: #007b47 é o tom 500 (primário no modo claro) */
+@theme static {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-brand-50: #f2f8f6;
+  --color-brand-100: #e0efe9;
+  --color-brand-200: #bdddcf;
+  --color-brand-300: #8ac2aa;
+  --color-brand-400: #4da37e;
+  --color-brand-500: #007b47;
+  --color-brand-600: #00673c;
+  --color-brand-700: #005430;
+  --color-brand-800: #004226;
+  --color-brand-900: #00341e;
+  --color-brand-950: #002214;
+}
+
+:root {
+  --ui-radius: 0.5rem;
+}
+
+/* No escuro o primário clareia um pouco para manter contraste */
+.dark {
+  --ui-primary: var(--ui-color-primary-400);
+}
+
+/*
+ * Barras de rolagem no tom do painel: finas, arredondadas, com as cores do
+ * Nuxt UI (acompanham claro/escuro) e destaque no primário ao arrastar.
+ * Chrome/Edge/Safari usam ::-webkit-scrollbar (permite cantos arredondados);
+ * o Firefox, que não tem esses seletores, usa scrollbar-color.
+ */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--ui-border-accented);
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ui-text-dimmed);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--ui-primary);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-accented) transparent;
+  }
+}

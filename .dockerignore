@@ -1,0 +1,29 @@
+# Dependências e saídas de build (recriadas dentro da imagem)
+node_modules
+build
+public/assets
+tmp
+
+# Dados locais
+storage
+
+# Segredos: as variáveis vão no ambiente do container, nunca na imagem
+.env
+.env.*
+!.env.example
+
+# Git, editores, logs
+.git
+.gitignore
+.vscode
+.idea
+.fleet
+.DS_Store
+npm-debug.log
+yarn-error.log
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose*.yaml
+docker-compose*.yml
