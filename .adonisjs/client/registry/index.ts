@@ -152,6 +152,18 @@ const routes = {
     tokens: [[0,"whatsapp"],[1,"key"],[0,"chats"],[1,"jid"],[0,"messages"],[1,"messageId"],[0,"react"]],
     types: placeholder as Registry['whatsapp.chats.react']['types'],
   },
+  'whatsapp.chats.transcribe': {
+    methods: ["POST"],
+    pattern: '/whatsapp/:key/chats/:jid/messages/:messageId/transcribe',
+    tokens: [[0,"whatsapp"],[1,"key"],[0,"chats"],[1,"jid"],[0,"messages"],[1,"messageId"],[0,"transcribe"]],
+    types: placeholder as Registry['whatsapp.chats.transcribe']['types'],
+  },
+  'whatsapp.chats.translate': {
+    methods: ["POST"],
+    pattern: '/whatsapp/:key/chats/:jid/messages/:messageId/translate',
+    tokens: [[0,"whatsapp"],[1,"key"],[0,"chats"],[1,"jid"],[0,"messages"],[1,"messageId"],[0,"translate"]],
+    types: placeholder as Registry['whatsapp.chats.translate']['types'],
+  },
   'session.destroy': {
     methods: ["POST"],
     pattern: '/logout',
@@ -355,6 +367,18 @@ const routes = {
     pattern: '/api/v1/connections/:key/chats/:jid/read',
     tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"chats"],[1,"jid"],[0,"read"]],
     types: placeholder as Registry['api.v1.connections.chats.read']['types'],
+  },
+  'api.v1.connections.messages.transcribe': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:key/chats/:jid/messages/:messageId/transcribe',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"chats"],[1,"jid"],[0,"messages"],[1,"messageId"],[0,"transcribe"]],
+    types: placeholder as Registry['api.v1.connections.messages.transcribe']['types'],
+  },
+  'api.v1.connections.messages.translate': {
+    methods: ["POST"],
+    pattern: '/api/v1/connections/:key/chats/:jid/messages/:messageId/translate',
+    tokens: [[0,"api"],[0,"v1"],[0,"connections"],[1,"key"],[0,"chats"],[1,"jid"],[0,"messages"],[1,"messageId"],[0,"translate"]],
+    types: placeholder as Registry['api.v1.connections.messages.translate']['types'],
   },
   'api.v1.connections.calls.index': {
     methods: ["GET","HEAD"],

@@ -67,6 +67,29 @@ function queues() {
   return { historyQueue, mediaQueue, aiQueue, callAnalysisQueue }
 }
 
+/** Jobs por estado em cada fila (para o painel). */
+export async function queueStats() {
+  const all = queues()
+  const entries = [
+    ['history', all.historyQueue],
+    ['media', all.mediaQueue],
+    ['ai', all.aiQueue],
+    ['callAnalysis', all.callAnalysisQueue],
+  ] as const
+  return Promise.all(
+    entries.map(async ([name, queue]) => {
+      const counts = await queue.getJobCounts('waiting', 'active', 'delayed', 'failed')
+      return {
+        name,
+        waiting: counts.waiting ?? 0,
+        active: counts.active ?? 0,
+        delayed: counts.delayed ?? 0,
+        failed: counts.failed ?? 0,
+      }
+    })
+  )
+}
+
 export async function enqueueHistory(data: HistoryJob) {
   await queues().historyQueue.add('history', data, {
     attempts: 3,

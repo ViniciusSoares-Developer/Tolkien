@@ -50,6 +50,11 @@ const ptBR: Messages = {
     albumRejected: 'O WhatsApp não aceitou o álbum',
     closedBeforeQr: 'A conexão foi encerrada antes do QR code',
     logsUnavailable: 'Não foi possível ler os logs no MongoDB: {message}',
+    notAudio: 'Esta mensagem não é um áudio',
+    audioNotDownloaded: 'O áudio ainda não foi baixado para o servidor',
+    audioTooLarge: 'O áudio passa de 25 MB, o limite da transcrição',
+    transcribeFirst: 'Transcreva o áudio antes de traduzir',
+    nothingToTranslate: 'Esta mensagem não tem texto para traduzir',
 
     aiNotConfigured: 'Configure o provedor de IA primeiro',
     aiNotConfiguredForChat: 'Configure o provedor de IA da conexão antes de ligar a IA no chat',

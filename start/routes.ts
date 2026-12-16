@@ -13,6 +13,7 @@ import router from '@adonisjs/core/services/router'
 
 const WhatsappCallsController = () => import('#controllers/whatsapp_calls_controller')
 const LogsController = () => import('#controllers/logs_controller')
+const DashboardController = () => import('#controllers/dashboard_controller')
 const ApiCallsController = () => import('#controllers/api_calls_controller')
 const LocaleController = () => import('#controllers/locale_controller')
 
@@ -30,7 +31,7 @@ router
 
 router
   .group(() => {
-    router.on('/dashboard').renderInertia('dashboard', {}).as('dashboard')
+    router.get('/dashboard', [DashboardController, 'show']).as('dashboard')
     router.get('/api-docs', [controllers.ApiDocs, 'show']).as('api.docs')
 
     // Log geral (MongoDB)
@@ -60,6 +61,12 @@ router
         router.post('/read', [controllers.WhatsappChats, 'read']).as('read')
         router.put('/ai', [controllers.WhatsappChats, 'ai']).as('ai')
         router.post('/messages/:messageId/react', [controllers.WhatsappChats, 'react']).as('react')
+        router
+          .post('/messages/:messageId/transcribe', [controllers.WhatsappChats, 'transcribe'])
+          .as('transcribe')
+        router
+          .post('/messages/:messageId/translate', [controllers.WhatsappChats, 'translate'])
+          .as('translate')
       })
       .prefix('/whatsapp/:key/chats/:jid')
       .as('whatsapp.chats')
@@ -124,6 +131,15 @@ router
         router.patch('/chats/:jid', [controllers.ApiChats, 'update']).as('chats.update')
         router.get('/chats/:jid/messages', [controllers.ApiMessages, 'index']).as('messages.index')
         router.post('/chats/:jid/read', [controllers.ApiMessages, 'read']).as('chats.read')
+        router
+          .post('/chats/:jid/messages/:messageId/transcribe', [
+            controllers.ApiMessages,
+            'transcribe',
+          ])
+          .as('messages.transcribe')
+        router
+          .post('/chats/:jid/messages/:messageId/translate', [controllers.ApiMessages, 'translate'])
+          .as('messages.translate')
 
         // Ligações de voz/vídeo (a mídia vai pelo WebSocket /api/v1/calls/ws)
         router.get('/calls', [ApiCallsController, 'index']).as('calls.index')

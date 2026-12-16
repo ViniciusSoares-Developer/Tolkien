@@ -15,4 +15,5 @@ export const controllers = {
   WhatsappCalls: () => import('#controllers/whatsapp_calls_controller'),
   WhatsappChats: () => import('#controllers/whatsapp_chats_controller'),
   Whatsapp: () => import('#controllers/whatsapp_controller'),
+  Dashboard: () => import('#controllers/dashboard_controller'),
 }

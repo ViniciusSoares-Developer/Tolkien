@@ -17,7 +17,7 @@ import WhatsappSession from '#models/whatsapp_session'
 import cache, { waCache } from '#services/cache_service'
 import { interactiveReply, REPLY_TYPES, type InteractiveReply } from './interactive_reply.js'
 import whatsapp from './whatsapp_service.js'
-import { t } from '#i18n/index'
+import { currentLocale, t } from '#i18n/index'
 
 /**
  * Consultas de leitura usadas pelas telas e pela API do WhatsApp. Nunca
@@ -545,7 +545,8 @@ export async function searchMessages(
 export function listMessages(sessionKey: string, chatJid: string, limit: number) {
   return cache.remember(
     waCache.chat(sessionKey, chatJid),
-    `messages:${limit}`,
+    // O idioma entra na chave: o remetente "Você"/"You" é traduzido.
+    `messages:${limit}:${currentLocale()}`,
     waCache.ttl.chat,
     () => queryMessages(sessionKey, chatJid, limit)
   )
@@ -614,6 +615,8 @@ async function queryMessages(sessionKey: string, chatJid: string, limit: number)
         senderJid: m.senderJid,
         type: m.type ?? 'unknown',
         text: m.text,
+        /** Transcrição do áudio (null = não transcrito; "" = sem fala). */
+        transcript: m.transcript,
         status: m.status,
         sentAt: isoOf(m.sentAt),
         editedAt: isoOf(m.editedAt),

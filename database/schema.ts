@@ -436,7 +436,7 @@ export class WhatsappMessageReceiptSchema extends BaseModel {
 }
 
 export class WhatsappMessageSchema extends BaseModel {
-  static $columns = ['chatJid', 'createdAt', 'deletedAt', 'editedAt', 'fromMe', 'id', 'mediaError', 'mediaFileName', 'mediaMime', 'mediaPath', 'mediaSize', 'mediaStatus', 'mediaType', 'messageId', 'pollOptions', 'pushName', 'quotedMessageId', 'raw', 'reactionCounts', 'searchVector', 'senderJid', 'sentAt', 'serverId', 'sessionKey', 'status', 'text', 'type', 'updatedAt', 'views'] as const
+  static $columns = ['chatJid', 'createdAt', 'deletedAt', 'editedAt', 'fromMe', 'id', 'mediaError', 'mediaFileName', 'mediaMime', 'mediaPath', 'mediaSize', 'mediaStatus', 'mediaType', 'messageId', 'pollOptions', 'pushName', 'quotedMessageId', 'raw', 'reactionCounts', 'searchVector', 'senderJid', 'sentAt', 'serverId', 'sessionKey', 'status', 'text', 'transcript', 'type', 'updatedAt', 'views'] as const
   $columns = WhatsappMessageSchema.$columns
   @column()
   declare chatJid: string
@@ -490,6 +490,8 @@ export class WhatsappMessageSchema extends BaseModel {
   declare status: number | null
   @column()
   declare text: string | null
+  @column()
+  declare transcript: string | null
   @column()
   declare type: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })

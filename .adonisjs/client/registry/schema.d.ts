@@ -68,9 +68,9 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/dashboard_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/dashboard_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/dashboard_controller').default['show']>>>
     }
   }
   'api.docs': {
@@ -318,6 +318,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['react']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['react']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['react']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'whatsapp.chats.transcribe': {
+    methods: ["POST"]
+    pattern: '/whatsapp/:key/chats/:jid/messages/:messageId/transcribe'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/api').transcribeMessageValidator)>>
+      paramsTuple: [ParamValue, ParamValue, ParamValue]
+      params: { key: ParamValue; jid: ParamValue; messageId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/api').transcribeMessageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['transcribe']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['transcribe']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'whatsapp.chats.translate': {
+    methods: ["POST"]
+    pattern: '/whatsapp/:key/chats/:jid/messages/:messageId/translate'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/api').translateMessageValidator)>>
+      paramsTuple: [ParamValue, ParamValue, ParamValue]
+      params: { key: ParamValue; jid: ParamValue; messageId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/api').translateMessageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['translate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['translate']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['translate']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'session.destroy': {
@@ -760,6 +786,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['read']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['read']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['read']>>>
+    }
+  }
+  'api.v1.connections.messages.transcribe': {
+    methods: ["POST"]
+    pattern: '/api/v1/connections/:key/chats/:jid/messages/:messageId/transcribe'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/api').transcribeMessageValidator)>>
+      paramsTuple: [ParamValue, ParamValue, ParamValue]
+      params: { key: ParamValue; jid: ParamValue; messageId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/api').transcribeMessageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['transcribe']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['transcribe']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['transcribe']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.v1.connections.messages.translate': {
+    methods: ["POST"]
+    pattern: '/api/v1/connections/:key/chats/:jid/messages/:messageId/translate'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/api').translateMessageValidator)>>
+      paramsTuple: [ParamValue, ParamValue, ParamValue]
+      params: { key: ParamValue; jid: ParamValue; messageId: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/api').translateMessageValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['translate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['translate']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api_messages_controller').default['translate']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'api.v1.connections.calls.index': {

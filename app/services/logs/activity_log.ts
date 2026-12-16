@@ -302,6 +302,12 @@ class ActivityLog {
     return filter
   }
 
+  /** Confere se o MongoDB responde (para o painel). */
+  async ping() {
+    await this.ensureCollection()
+    await this.client!.db(logsConfig.database).command({ ping: 1 })
+  }
+
   /** Registros do filtro, do mais novo para o mais antigo. */
   async find(query: LogQuery) {
     const collection = await this.ensureCollection()

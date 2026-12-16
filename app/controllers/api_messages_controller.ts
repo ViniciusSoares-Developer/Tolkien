@@ -11,7 +11,10 @@ import {
   MESSAGE_TYPES,
   messageValidators,
   searchMessagesValidator,
+  transcribeMessageValidator,
+  translateMessageValidator,
 } from '#validators/api'
+import { transcribeMessage, translateMessage } from '#services/whatsapp/message_ai'
 import { findSessionOrFail } from '#controllers/api_connections_controller'
 import { t } from '#i18n/index'
 
@@ -167,6 +170,34 @@ export default class ApiMessagesController {
     const chatJid = decodeURIComponent(params.jid)
     await whatsapp.markChatRead(key, chatJid)
     return { data: { chatJid, read: true } }
+  }
+
+  /** POST /api/v1/connections/:key/chats/:jid/messages/:messageId/transcribe */
+  async transcribe({ params, request }: HttpContext) {
+    const key = String(params.key)
+    await findSessionOrFail(key)
+    const { force } = await request.validateUsing(transcribeMessageValidator)
+    const data = await transcribeMessage(
+      key,
+      decodeURIComponent(params.jid),
+      decodeURIComponent(params.messageId),
+      { force }
+    )
+    return { data }
+  }
+
+  /** POST /api/v1/connections/:key/chats/:jid/messages/:messageId/translate */
+  async translate({ params, request }: HttpContext) {
+    const key = String(params.key)
+    await findSessionOrFail(key)
+    const { language } = await request.validateUsing(translateMessageValidator)
+    const data = await translateMessage(
+      key,
+      decodeURIComponent(params.jid),
+      decodeURIComponent(params.messageId),
+      language
+    )
+    return { data }
   }
 
   /** GET /api/v1/media/:id */

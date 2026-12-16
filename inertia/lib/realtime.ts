@@ -1,17 +1,13 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { Transmit } from '@adonisjs/transmit-client'
+import { xsrfToken } from '~/lib/http'
 
 /**
  * Cliente SSE (Transmit) compartilhado pelas telas do WhatsApp.
  * As assinaturas são POST protegidos por CSRF: o token vem do cookie XSRF-TOKEN.
  */
 let client: Transmit | undefined
-
-function xsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
-  return match ? decodeURIComponent(match[1]) : ''
-}
 
 function getClient() {
   client ??= new Transmit({

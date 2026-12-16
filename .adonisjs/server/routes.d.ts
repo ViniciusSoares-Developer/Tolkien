@@ -28,6 +28,8 @@ export type ScannedRoutes = {
     'whatsapp.chats.read': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.ai': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.react': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
+    'whatsapp.chats.transcribe': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
+    'whatsapp.chats.translate': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'whatsapp.calls.index': { paramsTuple?: []; params?: {} }
     'whatsapp.calls.store': { paramsTuple?: []; params?: {} }
@@ -62,6 +64,8 @@ export type ScannedRoutes = {
     'api.v1.connections.chats.update': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'api.v1.connections.messages.index': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'api.v1.connections.chats.read': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'api.v1.connections.messages.transcribe': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
+    'api.v1.connections.messages.translate': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
     'api.v1.connections.calls.index': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.calls.store': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.calls.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
@@ -139,6 +143,8 @@ export type ScannedRoutes = {
     'whatsapp.chats.history': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.read': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.react': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
+    'whatsapp.chats.transcribe': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
+    'whatsapp.chats.translate': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'whatsapp.calls.store': { paramsTuple?: []; params?: {} }
     'whatsapp.calls.answer': { paramsTuple: [ParamValue]; params: {'callId': ParamValue} }
@@ -156,6 +162,8 @@ export type ScannedRoutes = {
     'api.v1.connections.checkNumbers': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.messages.store': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.chats.read': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'api.v1.connections.messages.transcribe': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
+    'api.v1.connections.messages.translate': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
     'api.v1.connections.calls.store': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'api.v1.connections.calls.answer': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }
     'api.v1.connections.calls.reject': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'callId': ParamValue} }

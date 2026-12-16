@@ -370,6 +370,21 @@ export const updateChatValidator = vine.create({
   aiEnabled: vine.boolean(),
 })
 
+/** Transcrição de um áudio: `force` refaz mesmo se já houver uma salva. */
+export const transcribeMessageValidator = vine.create({
+  force: vine.boolean().optional(),
+})
+
+/** Tradução de uma mensagem: código (es, pt-BR) ou nome do idioma ("Spanish"). */
+export const translateMessageValidator = vine.create({
+  language: vine
+    .string()
+    .trim()
+    .minLength(2)
+    .maxLength(40)
+    .regex(/^[\p{L}][\p{L}\s()-]*$/u),
+})
+
 /** Provedor de IA da conexão. */
 export const aiSettingsValidator = vine.create({
   provider: vine.enum(['anthropic', 'openai', 'compatible', 'local'] as const),

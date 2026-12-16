@@ -1,0 +1,132 @@
+import type { Params, Translation } from '../index'
+import type en from '../en/dashboard'
+
+const plural = (n: Params[string], one: string, other: string) =>
+  `${n ?? 0} ${Number(n) === 1 ? one : other}`
+
+/** Painel inicial (/dashboard): atalhos, servidor, conexões, atividade e serviços. */
+const dashboard: Translation<typeof en> = {
+  dashboard: {
+    welcome: 'Bem-vindo ao Tolkien',
+    overview: 'Visão geral do servidor e das conexões do WhatsApp.',
+    updatedAt: 'Atualizado às {time} · atualiza a cada 10 s',
+    refresh: 'Atualizar',
+
+    shortcuts: {
+      connectionsTitle: 'Conexões do WhatsApp',
+      connectionsDescription: 'Veja os números conectados, o status de cada um e as conversas.',
+      newConnectionTitle: 'Nova conexão',
+      newConnectionDescription: 'Conecte outro número escaneando o QR code com o celular.',
+      apiTitle: 'API REST',
+      apiDescription: 'Endpoints, exemplos de código e eventos em tempo real.',
+      logsTitle: 'Logs',
+      logsDescription: 'Tudo o que aconteceu no servidor, com filtros.',
+    },
+
+    sections: {
+      server: 'Servidor',
+      connections: 'Conexões',
+      activity: 'Atividade',
+      services: 'Serviços',
+    },
+
+    server: {
+      usage: 'Uso de recursos',
+      systemCpu: 'CPU do sistema',
+      processCpu: 'CPU do app',
+      systemMemory: 'Memória do sistema',
+      processMemory: 'Memória do app',
+      disk: 'Disco das mídias',
+      ofTotal: '{used} de {total}',
+      unavailable: 'Indisponível',
+      high: 'Alto',
+      critical: 'Crítico',
+      cpuTrend: 'CPU do app',
+      memoryTrend: 'Memória do app (RSS)',
+      heap: 'Heap {used} de {total}',
+      eventLoop: 'Atraso do event loop (p99)',
+      eventLoopMax: 'Máximo na janela: {max}',
+      uptime: 'App no ar há',
+      machineUptime: 'Máquina ligada há {time}',
+      cores: (p: Params) => plural(p.n, 'núcleo', 'núcleos'),
+      last5min: 'Últimos 5 minutos',
+      pid: 'PID {pid}',
+    },
+
+    connections: {
+      total: 'Total',
+      totalHint: 'Cadastradas neste servidor',
+      active: 'Ativas',
+      activeHint: 'Socket aberto neste servidor',
+      inactive: 'Inativas',
+      inactiveHint: 'Fechadas, deslogadas ou abertas em outro lugar',
+      reconnecting: 'Reconectando',
+      reconnectingHint: 'Nova tentativa automática agendada',
+      byStatus: 'Por status',
+      list: 'Conexões',
+      viewAll: 'Ver todas',
+      none: 'Nenhuma conexão ainda.',
+      unnamed: 'Sem nome',
+      socketOpen: 'Socket aberto',
+      socketClosed: 'Socket fechado',
+    },
+
+    activity: {
+      messages: 'Mensagens salvas',
+      messagesHint: 'Todas as conexões',
+      received: 'Recebidas (24 h)',
+      sent: 'Enviadas (24 h)',
+      chats: 'Chats',
+      chatsHint: (p: Params) => plural(p.n, 'grupo', 'grupos'),
+      contacts: 'Contatos',
+      pendingMedia: 'Mídias a baixar',
+      pendingMediaHint: 'Aguardando na fila de download',
+      perHour: 'Mensagens por hora',
+      perHourHint: 'Últimas 24 horas, todas as conexões',
+      showTable: 'Ver tabela',
+      showChart: 'Ver gráfico',
+      hour: 'Hora',
+      total: 'Total',
+      countsAt: 'Contagens atualizadas às {time}',
+      barLabel: '{time}: {total} mensagens ({received} recebidas, {sent} enviadas)',
+    },
+
+    services: {
+      health: 'Saúde',
+      online: 'No ar',
+      offline: 'Fora do ar',
+      disabled: 'Desligado',
+      latency: '{ms} ms',
+      postgres: 'PostgreSQL',
+      redis: 'Redis',
+      mongo: 'MongoDB (logs)',
+      sockets: 'Sockets do WhatsApp',
+      socketsValue: (p: Params) => plural(p.n, 'aberto', 'abertos'),
+      queues: 'Filas',
+      queue: 'Fila',
+      queueNames: {
+        history: 'Importação de histórico',
+        media: 'Download de mídias',
+        ai: 'Respostas da IA',
+        callAnalysis: 'Análise de ligações',
+      },
+      waiting: 'Aguardando',
+      running: 'Rodando',
+      delayed: 'Agendados',
+      failed: 'Falharam',
+      queuesUnavailable: 'Não foi possível ler as filas (Redis).',
+      calls: 'Ligações agora',
+      callsHint: (p: Params) => plural(p.n, 'tocando', 'tocando'),
+      callsDisabled: 'Ligações desligadas no servidor',
+      ai: 'Conexões com IA',
+      aiHint: (p: Params) => plural(p.n, 'chat com IA ligada', 'chats com IA ligada'),
+      logs: 'Erros no log (24 h)',
+      logsHint: (p: Params) => plural(p.n, 'aviso', 'avisos'),
+      logsDisabled: 'Log desligado',
+      logsUnavailable: 'Não foi possível ler o log',
+      viewErrors: 'Ver erros',
+    },
+  },
+}
+
+export default dashboard

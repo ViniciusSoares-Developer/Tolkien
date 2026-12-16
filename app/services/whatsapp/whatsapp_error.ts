@@ -55,4 +55,9 @@ export default class WhatsappError extends Exception {
   static invalid(message: string) {
     return new WhatsappError(message, { status: 400, code: 'invalid_request' })
   }
+
+  /** O provedor de IA recusou ou falhou (a mensagem diz o motivo). */
+  static ai(message: string) {
+    return new WhatsappError(message, { status: 502, code: 'ai_error' })
+  }
 }

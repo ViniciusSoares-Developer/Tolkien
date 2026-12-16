@@ -211,8 +211,13 @@ const totalInPeriod = computed(() =>
   Object.values(props.counts.categories).reduce((sum, n) => sum + (n ?? 0), 0)
 )
 
+/**
+ * "All connections" needs a non-empty value: Reka UI's SelectItem throws on ""
+ * (and the error leaves the page unable to unmount, freezing navigation).
+ */
+const ALL_CONNECTIONS = '__all__'
 const connectionItems = computed(() => [
-  { label: t('logs.allConnections'), value: '' },
+  { label: t('logs.allConnections'), value: ALL_CONNECTIONS },
   ...props.connections.map((c) => ({ label: c.name, value: c.key })),
 ])
 
@@ -245,7 +250,7 @@ async function loadMore() {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     })
-    if (!response.ok) throw new Error(t('calls.errors.http', { status: response.status }))
+    if (!response.ok) throw new Error(t('common.httpError', { status: response.status }))
     const data = (await response.json()) as { logs: LogRow[]; hasMore: boolean }
     extra.value.push(...data.logs)
     extraHasMore.value = data.hasMore
@@ -387,10 +392,12 @@ function formatTime(iso: string) {
         </UFormField>
         <UFormField :label="t('logs.connection')">
           <USelect
-            :model-value="filters.session"
+            :model-value="filters.session || ALL_CONNECTIONS"
             :items="connectionItems"
             class="w-52"
-            @update:model-value="(value: string) => apply({ session: value })"
+            @update:model-value="
+              (value: string) => apply({ session: value === ALL_CONNECTIONS ? '' : value })
+            "
           />
         </UFormField>
         <UFormField :label="t('logs.period')">

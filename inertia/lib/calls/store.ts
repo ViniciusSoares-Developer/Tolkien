@@ -1,5 +1,6 @@
 import { markRaw, reactive } from 'vue'
 import { listen } from '~/lib/realtime'
+import { requestJson } from '~/lib/http'
 import { t } from '~/i18n'
 import {
   AUDIO,
@@ -97,32 +98,8 @@ export function setRemoteCanvas(canvas: HTMLCanvasElement | null) {
 
 /* ---------------------------------- HTTP ---------------------------------- */
 
-function xsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
-  return match ? decodeURIComponent(match[1]) : ''
-}
-
-export async function api<T>(
-  method: 'GET' | 'POST' | 'DELETE',
-  path: string,
-  body?: object
-): Promise<T> {
-  const response = await fetch(`/whatsapp-calls${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      'X-XSRF-TOKEN': xsrfToken(),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const data = await response.json().catch(() => null)
-  if (!data) throw new Error(t('calls.errors.sessionExpired'))
-  if (!response.ok) {
-    throw new Error(data.error?.message ?? t('calls.errors.http', { status: response.status }))
-  }
-  return data as T
+export function api<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object) {
+  return requestJson<T>(method, `/whatsapp-calls${path}`, body)
 }
 
 /* --------------------------- Gravação e análise --------------------------- */

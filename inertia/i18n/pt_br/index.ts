@@ -6,6 +6,7 @@ import chat from './chat'
 import calls from './calls'
 import logs from './logs'
 import apiDocs from './api_docs'
+import dashboard from './dashboard'
 
 export default {
   ...general,
@@ -15,4 +16,5 @@ export default {
   ...calls,
   ...logs,
   ...apiDocs,
+  ...dashboard,
 }

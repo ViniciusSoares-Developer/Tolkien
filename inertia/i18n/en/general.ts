@@ -8,6 +8,8 @@ export default {
     remove: 'Remove',
     copy: 'Copy',
     copied: 'Copied',
+    sessionExpired: 'Session expired. Reload the page.',
+    httpError: 'Error {status}',
     search: 'Search',
     loading: 'Loading…',
     all: 'All',
@@ -30,15 +32,6 @@ export default {
     intro: 'Enter the access key defined in the environment.',
     accessKey: 'Access key',
     accessKeyHelp: 'Set in APP_ACCESS_KEY in the .env file',
-  },
-
-  dashboard: {
-    welcome: 'Welcome to Tolkien',
-    pickStart: 'Choose where to start.',
-    connectionsTitle: 'WhatsApp connections',
-    connectionsDescription: 'See the connected numbers, the status of each one and the chats.',
-    newConnectionTitle: 'New connection',
-    newConnectionDescription: 'Connect another number by scanning the QR code with your phone.',
   },
 
   home: {

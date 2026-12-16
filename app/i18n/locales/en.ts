@@ -53,6 +53,11 @@ const en = {
     albumRejected: 'WhatsApp did not accept the album',
     closedBeforeQr: 'The connection was closed before the QR code',
     logsUnavailable: 'Could not read the logs from MongoDB: {message}',
+    notAudio: 'This message is not an audio',
+    audioNotDownloaded: 'The audio has not been downloaded to the server yet',
+    audioTooLarge: 'The audio is larger than 25 MB, the transcription limit',
+    transcribeFirst: 'Transcribe the audio before translating it',
+    nothingToTranslate: 'This message has no text to translate',
 
     aiNotConfigured: 'Set up the AI provider first',
     aiNotConfiguredForChat: "Set up the connection's AI provider before turning AI on in the chat",

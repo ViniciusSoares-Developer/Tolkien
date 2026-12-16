@@ -11,6 +11,8 @@ const general: Translation<typeof en> = {
     remove: 'Remover',
     copy: 'Copiar',
     copied: 'Copiado',
+    sessionExpired: 'Sessão expirada. Recarregue a página.',
+    httpError: 'Erro {status}',
     search: 'Buscar',
     loading: 'Carregando…',
     all: 'Todos',
@@ -34,15 +36,6 @@ const general: Translation<typeof en> = {
     intro: 'Informe a chave de acesso definida no ambiente.',
     accessKey: 'Chave de acesso',
     accessKeyHelp: 'Configurada em APP_ACCESS_KEY no arquivo .env',
-  },
-
-  dashboard: {
-    welcome: 'Bem-vindo ao Tolkien',
-    pickStart: 'Escolha por onde começar.',
-    connectionsTitle: 'Conexões do WhatsApp',
-    connectionsDescription: 'Veja os números conectados, o status de cada um e as conversas.',
-    newConnectionTitle: 'Nova conexão',
-    newConnectionDescription: 'Conecte outro número escaneando o QR code com o celular.',
   },
 
   home: {

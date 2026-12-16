@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import { urlFor } from '~/client'
 import AppLayout from '~/layouts/app.vue'
@@ -7,6 +7,12 @@ import { channels, reloadOnce, useRealtime } from '~/lib/realtime'
 import { useToast } from '@nuxt/ui/composables'
 import { callState, placeCall } from '~/lib/calls/store'
 import { videoSupported } from '~/lib/calls/media'
+import {
+  languageLabel,
+  transcribeMessage,
+  translateMessage,
+  translationLanguages,
+} from '~/lib/message_ai'
 import {
   CHAT_TYPE_ICONS,
   chatTypeLabel,
@@ -29,6 +35,8 @@ type Message = {
   senderJid: string | null
   type: string
   text: string | null
+  /** Audio transcript (null = not transcribed; "" = no speech). */
+  transcript: string | null
   status: number | null
   sentAt: string | null
   editedAt: string | null
@@ -258,6 +266,58 @@ function react(m: Message, emoji: string) {
     { preserveScroll: true, preserveState: true }
   )
 }
+
+/* ------------------------- Transcrição e tradução ------------------------- */
+
+const aiConfigured = computed(() => props.connection.aiConfigured)
+
+/** Transcrições feitas nesta tela (antes de a lista recarregar). */
+const transcripts = reactive<Record<string, string>>({})
+const transcribing = reactive<Record<string, boolean>>({})
+const transcriptOf = (m: Message) => transcripts[m.id] ?? m.transcript
+
+async function transcribe(m: Message) {
+  transcribing[m.id] = true
+  try {
+    transcripts[m.id] = await transcribeMessage(key, chatJid.value, m.messageId)
+  } catch (error) {
+    toast.add({
+      title: t('chat.transcript.failed'),
+      description: (error as Error).message,
+      color: 'error',
+    })
+  } finally {
+    delete transcribing[m.id]
+  }
+}
+
+type Translation = { language: string; text: string | null }
+const translations = reactive<Record<string, Translation>>({})
+/** Mensagem com o menu de idiomas aberto (mantém as ações visíveis). */
+const languageMenu = ref<string | null>(null)
+
+const canTranslate = (m: Message) =>
+  aiConfigured.value && !m.deletedAt && !m.poll && (showText(m) || Boolean(transcriptOf(m)))
+
+async function translate(m: Message, code: string) {
+  const language = languageLabel(code)
+  translations[m.id] = { language, text: null }
+  try {
+    const { text } = await translateMessage(key, chatJid.value, m.messageId, code)
+    // Só aplica se o pedido ainda é o atual (o usuário pode ter trocado de idioma).
+    if (translations[m.id]?.language === language) translations[m.id] = { language, text }
+  } catch (error) {
+    delete translations[m.id]
+    toast.add({
+      title: t('chat.translation.failed'),
+      description: (error as Error).message,
+      color: 'error',
+    })
+  }
+}
+
+const translateItems = (m: Message) =>
+  translationLanguages().map((l) => ({ label: l.label, onSelect: () => translate(m, l.code) }))
 
 function groupedReactions(m: Message) {
   const map = new Map<string, string[]>()
@@ -603,6 +663,44 @@ const roleLabel = (role: string) =>
                     </div>
                   </div>
 
+                  <!-- Transcrição do áudio -->
+                  <template v-if="m.media?.type === 'audio' && !m.deletedAt">
+                    <div
+                      v-if="transcriptOf(m) !== null"
+                      class="max-w-72 rounded-md bg-elevated/70 px-2 py-1.5 text-sm"
+                    >
+                      <p class="mb-0.5 flex items-center gap-1 text-xs text-muted">
+                        <UIcon name="i-lucide-captions" class="size-3.5" />
+                        {{ t('chat.transcript.title') }}
+                      </p>
+                      <p v-if="transcriptOf(m)" class="break-words whitespace-pre-wrap">
+                        {{ transcriptOf(m) }}
+                      </p>
+                      <p v-else class="text-muted italic">{{ t('chat.transcript.empty') }}</p>
+                    </div>
+                    <UTooltip
+                      v-else-if="m.media.url"
+                      :text="t('chat.transcript.notConfigured')"
+                      :disabled="aiConfigured"
+                    >
+                      <UButton
+                        icon="i-lucide-captions"
+                        :label="
+                          transcribing[m.id]
+                            ? t('chat.transcript.loading')
+                            : t('chat.transcript.action')
+                        "
+                        :loading="transcribing[m.id]"
+                        :disabled="!aiConfigured"
+                        color="neutral"
+                        variant="soft"
+                        size="xs"
+                        class="self-start"
+                        @click="transcribe(m)"
+                      />
+                    </UTooltip>
+                  </template>
+
                   <!-- Enquete -->
                   <div v-if="m.poll" class="flex min-w-60 flex-col gap-2.5">
                     <p class="flex items-center gap-1.5 font-semibold text-highlighted">
@@ -638,6 +736,48 @@ const roleLabel = (role: string) =>
                   <p v-else-if="!m.media" class="text-sm text-muted italic">
                     {{ fallbackText(m) }}
                   </p>
+
+                  <!-- Tradução -->
+                  <div
+                    v-if="translations[m.id]"
+                    class="rounded-md border-s-3 border-info bg-elevated/70 px-2 py-1.5 text-sm"
+                  >
+                    <div class="flex items-center justify-between gap-2 text-xs text-muted">
+                      <span class="flex items-center gap-1">
+                        <UIcon
+                          :name="
+                            translations[m.id].text === null
+                              ? 'i-lucide-loader'
+                              : 'i-lucide-languages'
+                          "
+                          class="size-3.5"
+                          :class="{ 'animate-spin': translations[m.id].text === null }"
+                        />
+                        {{
+                          translations[m.id].text === null
+                            ? t('chat.translation.loading', {
+                                language: translations[m.id].language,
+                              })
+                            : t('chat.translation.title', { language: translations[m.id].language })
+                        }}
+                      </span>
+                      <UButton
+                        icon="i-lucide-x"
+                        color="neutral"
+                        variant="link"
+                        size="xs"
+                        class="-me-1 p-0"
+                        :aria-label="t('chat.translation.hide')"
+                        @click="delete translations[m.id]"
+                      />
+                    </div>
+                    <p
+                      v-if="translations[m.id].text"
+                      class="mt-0.5 break-words whitespace-pre-wrap"
+                    >
+                      {{ translations[m.id].text }}
+                    </p>
+                  </div>
 
                   <!-- Rodapé da bolha -->
                   <div class="flex items-center justify-end gap-1.5 text-[11px] text-muted">
@@ -717,11 +857,12 @@ const roleLabel = (role: string) =>
 
                 <!-- Ações da mensagem -->
                 <div
-                  v-if="canSend && !m.deletedAt"
+                  v-if="!m.deletedAt && (canSend || canTranslate(m))"
                   class="flex flex-col opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100"
-                  :class="{ 'opacity-100': reactingTo === m.id }"
+                  :class="{ 'opacity-100': reactingTo === m.id || languageMenu === m.id }"
                 >
                   <UButton
+                    v-if="canSend"
                     icon="i-lucide-reply"
                     color="neutral"
                     variant="ghost"
@@ -730,6 +871,7 @@ const roleLabel = (role: string) =>
                     @click="replyTo = m"
                   />
                   <UPopover
+                    v-if="canSend"
                     :open="reactingTo === m.id"
                     :content="{ side: 'top' }"
                     @update:open="(open: boolean) => (reactingTo = open ? m.id : null)"
@@ -763,6 +905,20 @@ const roleLabel = (role: string) =>
                       </div>
                     </template>
                   </UPopover>
+                  <UDropdownMenu
+                    v-if="canTranslate(m)"
+                    :items="translateItems(m)"
+                    :content="{ side: 'top' }"
+                    @update:open="(open: boolean) => (languageMenu = open ? m.id : null)"
+                  >
+                    <UButton
+                      icon="i-lucide-languages"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      :aria-label="t('chat.translation.action')"
+                    />
+                  </UDropdownMenu>
                 </div>
               </div>
             </template>

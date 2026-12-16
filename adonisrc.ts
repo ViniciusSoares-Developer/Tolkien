@@ -61,6 +61,7 @@ export default defineConfig({
     () => import('#providers/api_provider'),
     () => import('@adonisjs/redis/redis_provider'),
     () => import('#providers/activity_log_provider'),
+    () => import('#providers/metrics_provider'),
     () => import('#providers/whatsapp_provider'),
     () => import('#providers/call_socket_provider'),
     () => import('@adonisjs/transmit/transmit_provider'),

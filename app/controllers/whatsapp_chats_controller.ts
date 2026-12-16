@@ -6,7 +6,12 @@ import whatsapp from '#services/whatsapp/whatsapp_service'
 import calls from '#services/whatsapp/whatsapp_calls'
 import { getChat, getConnection, listMessages } from '#services/whatsapp/whatsapp_queries'
 import { pollValidator, reactionValidator, sendMessageValidator } from '#validators/whatsapp'
-import { updateChatValidator } from '#validators/api'
+import {
+  transcribeMessageValidator,
+  translateMessageValidator,
+  updateChatValidator,
+} from '#validators/api'
+import { transcribeMessage, translateMessage } from '#services/whatsapp/message_ai'
 import { t } from '#i18n/index'
 
 const PAGE_SIZE = 50
@@ -142,6 +147,30 @@ export default class WhatsappChatsController {
       session.flash('error', (error as Error).message)
     }
     return response.redirect().back()
+  }
+
+  /** Transcreve o áudio de uma mensagem (JSON, chamado com fetch pela tela). */
+  async transcribe({ params, request }: HttpContext) {
+    const { force } = await request.validateUsing(transcribeMessageValidator)
+    const data = await transcribeMessage(
+      params.key as string,
+      decodeURIComponent(params.jid),
+      decodeURIComponent(params.messageId),
+      { force }
+    )
+    return { data }
+  }
+
+  /** Traduz o texto (ou a transcrição) de uma mensagem (JSON). */
+  async translate({ params, request }: HttpContext) {
+    const { language } = await request.validateUsing(translateMessageValidator)
+    const data = await translateMessage(
+      params.key as string,
+      decodeURIComponent(params.jid),
+      decodeURIComponent(params.messageId),
+      language
+    )
+    return { data }
   }
 
   /** Serve uma mídia baixada (só para usuários logados). */

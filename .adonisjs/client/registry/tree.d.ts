@@ -38,6 +38,8 @@ export interface ApiDefinition {
           store: typeof routes['api.v1.connections.messages.store']
           search: typeof routes['api.v1.connections.messages.search']
           index: typeof routes['api.v1.connections.messages.index']
+          transcribe: typeof routes['api.v1.connections.messages.transcribe']
+          translate: typeof routes['api.v1.connections.messages.translate']
         }
         chats: {
           index: typeof routes['api.v1.connections.chats.index']
@@ -82,6 +84,8 @@ export interface ApiDefinition {
       read: typeof routes['whatsapp.chats.read']
       ai: typeof routes['whatsapp.chats.ai']
       react: typeof routes['whatsapp.chats.react']
+      transcribe: typeof routes['whatsapp.chats.transcribe']
+      translate: typeof routes['whatsapp.chats.translate']
     }
     calls: {
       index: typeof routes['whatsapp.calls.index']

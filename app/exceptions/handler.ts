@@ -34,9 +34,12 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    */
   async handle(error: unknown, ctx: HttpContext) {
     // A API REST sempre responde JSON no mesmo formato, inclusive 404 e validação.
-    // As rotas de ligação (chamadas com fetch pela tela) também respondem JSON.
+    // As rotas de ligação e as chamadas com fetch pela tela que pedem JSON
+    // (sem o cabeçalho do Inertia) também respondem JSON.
     const url = ctx.request.url()
-    if (url.startsWith('/api/') || url.startsWith('/whatsapp-calls')) {
+    const wantsJson =
+      !ctx.request.header('x-inertia') && ctx.request.accepts(['html', 'json']) === 'json'
+    if (url.startsWith('/api/') || url.startsWith('/whatsapp-calls') || wantsJson) {
       return this.renderApiError(error, ctx)
     }
     return super.handle(error, ctx)

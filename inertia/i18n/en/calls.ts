@@ -46,8 +46,6 @@ export default {
       otherTab: 'The call was opened in another tab.',
     },
     errors: {
-      sessionExpired: 'Session expired. Reload the page.',
-      http: 'Error {status}',
       busy: 'There is already a call in progress in this tab.',
       mediaSocket: 'Could not open the media connection for the call.',
       noWebCodecs: 'This browser does not support video in calls (WebCodecs).',

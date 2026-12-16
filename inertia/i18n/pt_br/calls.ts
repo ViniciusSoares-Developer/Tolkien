@@ -49,8 +49,6 @@ const calls: Translation<typeof en> = {
       otherTab: 'A ligação foi aberta em outra aba.',
     },
     errors: {
-      sessionExpired: 'Sessão expirada. Recarregue a página.',
-      http: 'Erro {status}',
       busy: 'Já existe uma ligação em andamento nesta aba.',
       mediaSocket: 'Não foi possível abrir a conexão de mídia da ligação.',
       noWebCodecs: 'Este navegador não suporta vídeo nas ligações (WebCodecs).',

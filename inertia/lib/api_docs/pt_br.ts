@@ -28,6 +28,13 @@ const jidParam: Field = {
   description: 'JID do chat (ex.: 5511988887777@s.whatsapp.net ou ...@g.us).',
 }
 
+const messageIdParam: Field = {
+  name: 'messageId',
+  type: 'string',
+  required: true,
+  description: 'ID da mensagem no WhatsApp (o messageId da lista de mensagens).',
+}
+
 const connection = {
   key: KEY,
   status: 'open',
@@ -1145,6 +1152,7 @@ const sections: Section[] = [
           'status: 0 erro, 1 pendente, 2 enviada, 3 entregue, 4 lida, 5 ouvida.',
           'reply: quando a mensagem é a resposta a botões, lista ou mensagem interativa, traz o id da opção escolhida (kind, id, text) e o quotedId da mensagem original. Use o id para decidir o próximo passo do bot.',
           'media.status: pending (baixando), downloaded, skipped (grande demais ou histórico), failed.',
+          'transcript: texto do áudio depois de POST .../transcribe (null = não transcrito; "" = sem fala).',
         ],
       },
       {
@@ -1202,6 +1210,79 @@ const sections: Section[] = [
         pathParams: [keyParam, jidParam],
         example: { params: { jid: JID } },
         response: { status: 200, body: { data: { chatJid: JID, read: true } } },
+      },
+      {
+        id: 'messages-transcribe',
+        method: 'POST',
+        path: '/connections/{key}/chats/{jid}/messages/{messageId}/transcribe',
+        title: 'Transcrever áudio',
+        description:
+          'Transcreve uma mensagem de áudio com o provedor de IA da conexão (endpoint /audio/transcriptions no formato da OpenAI; o idioma é detectado sozinho). O texto fica salvo na mensagem e aparece como `transcript` na lista de mensagens.',
+        pathParams: [keyParam, jidParam, messageIdParam],
+        body: [
+          {
+            name: 'force',
+            type: 'boolean',
+            description:
+              'Transcreve de novo mesmo se já houver uma transcrição salva. Padrão: false.',
+          },
+        ],
+        example: { params: { jid: JID, messageId: '3EB0A1B2C3D4E5F6' }, body: {} },
+        response: {
+          status: 200,
+          body: {
+            data: {
+              messageId: '3EB0A1B2C3D4E5F6',
+              chatJid: JID,
+              transcript: 'Oi! Você me manda o boleto de dezembro?',
+              cached: false,
+            },
+          },
+        },
+        notes: [
+          'Precisa de um provedor de IA (PUT /connections/{key}/ai). Com Anthropic, defina transcriptionBaseUrl, porque o Claude não transcreve áudio.',
+          'O áudio precisa já estar baixado no servidor (media.status "downloaded") e ter no máximo 25 MB.',
+          'cached: true indica que a transcrição salva foi devolvida sem chamar a IA. Transcrição vazia significa que não foi detectada fala.',
+        ],
+      },
+      {
+        id: 'messages-translate',
+        method: 'POST',
+        path: '/connections/{key}/chats/{jid}/messages/{messageId}/translate',
+        title: 'Traduzir mensagem',
+        description:
+          'Traduz o texto da mensagem para outro idioma com o provedor de IA da conexão. Áudios usam a transcrição (transcreva antes). A tradução não fica salva na mensagem; fica em cache por 7 dias.',
+        pathParams: [keyParam, jidParam, messageIdParam],
+        body: [
+          {
+            name: 'language',
+            type: 'string',
+            required: true,
+            description:
+              'Idioma de destino: um código (es, en, pt-BR, zh-Hant…) ou um nome ("Spanish").',
+          },
+        ],
+        example: {
+          params: { jid: JID, messageId: '3EB0C431C26A1D9F5E21' },
+          body: { language: 'es' },
+        },
+        response: {
+          status: 200,
+          body: {
+            data: {
+              messageId: '3EB0C431C26A1D9F5E21',
+              chatJid: JID,
+              language: 'es',
+              languageName: 'Spanish',
+              source: 'text',
+              text: '¡Hola! ¿Abren mañana?',
+            },
+          },
+        },
+        notes: [
+          'source: "text" quando foi traduzido o texto da mensagem, "transcript" quando foi a transcrição do áudio.',
+          'Falhas do provedor de IA respondem 502 ai_error com o motivo em message.',
+        ],
       },
       {
         id: 'media-download',
@@ -1807,6 +1888,16 @@ const errorCodes: { code: string; status: number; description: string }[] = [
     code: 'calls_disabled',
     status: 503,
     description: 'Ligações desligadas no servidor (WHATSAPP_CALLS_ENABLED=false).',
+  },
+  {
+    code: 'media_not_downloaded',
+    status: 409,
+    description: 'O áudio ainda não foi baixado para o servidor.',
+  },
+  {
+    code: 'ai_error',
+    status: 502,
+    description: 'O provedor de IA recusou ou falhou; veja a message.',
   },
   { code: 'route_not_found', status: 404, description: 'Rota inexistente.' },
   { code: 'timeout', status: 504, description: 'O WhatsApp não respondeu a tempo.' },
