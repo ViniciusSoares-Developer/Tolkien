@@ -4,6 +4,7 @@ import whatsapp from '#services/whatsapp/whatsapp_service'
 import { getChat, listChats } from '#services/whatsapp/whatsapp_queries'
 import { listChatsValidator, updateChatValidator } from '#validators/api'
 import { findSessionOrFail } from '#controllers/api_connections_controller'
+import { t } from '#i18n/index'
 
 /**
  * API REST: chats salvos de uma conexão.
@@ -23,7 +24,7 @@ export default class ApiChatsController {
     await findSessionOrFail(key)
     const chat = await getChat(key, decodeURIComponent(params.jid))
     if (!chat) {
-      throw new WhatsappError('Chat não encontrado', { status: 404, code: 'chat_not_found' })
+      throw new WhatsappError(t('errors.chatNotFound'), { status: 404, code: 'chat_not_found' })
     }
     return { data: chat }
   }

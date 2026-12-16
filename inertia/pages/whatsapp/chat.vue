@@ -9,14 +9,15 @@ import { callState, placeCall } from '~/lib/calls/store'
 import { videoSupported } from '~/lib/calls/media'
 import {
   CHAT_TYPE_ICONS,
-  CHAT_TYPES,
-  MEDIA_LABELS,
-  MESSAGE_TYPE_LABELS,
+  chatTypeLabel,
+  mediaLabel,
+  messageTypeLabel,
   formatBytes,
   formatDateTime,
   formatDay,
   formatTime,
 } from '~/lib/whatsapp'
+import { t } from '~/i18n'
 
 defineOptions({ layout: AppLayout })
 
@@ -116,7 +117,7 @@ const canVideoCall = videoSupported()
 
 function call(video: boolean) {
   placeCall(key, { jid: chatJid.value, name: props.chat.name }, { video }).catch((error: Error) =>
-    toast.add({ title: 'Ligação', description: error.message, color: 'error' })
+    toast.add({ title: t('chat.call'), description: error.message, color: 'error' })
   )
 }
 
@@ -140,10 +141,10 @@ function toggleAi(aiEnabled: boolean) {
 }
 
 const subtitle = computed(() => {
-  const parts = [CHAT_TYPES[props.chat.type] ?? props.chat.type]
-  if (props.chat.group?.size) parts.push(`${props.chat.group.size} participantes`)
+  const parts = [chatTypeLabel(props.chat.type)]
+  if (props.chat.group?.size) parts.push(t('chat.participantsCount', { n: props.chat.group.size }))
   if (props.chat.newsletter?.subscribers)
-    parts.push(`${props.chat.newsletter.subscribers} inscritos`)
+    parts.push(t('chat.subscribers', { n: props.chat.newsletter.subscribers }))
   if (props.chat.community) parts.push(props.chat.community.name)
   return parts.join(' · ')
 })
@@ -221,8 +222,8 @@ const grouped = computed(() => {
 })
 
 function fallbackText(m: Message) {
-  if (m.media) return MEDIA_LABELS[m.media.type] ?? m.media.type
-  return MESSAGE_TYPE_LABELS[m.type] ?? `[${m.type}]`
+  if (m.media) return mediaLabel(m.media.type) ?? m.media.type
+  return messageTypeLabel(m.type) ?? `[${m.type}]`
 }
 
 const showText = (m: Message) => Boolean(m.text) && !(m.media && m.text === m.media.fileName)
@@ -234,9 +235,9 @@ function receiptSummary(m: Message) {
 }
 
 function receiptLabel(r: Message['receipts'][number]) {
-  if (r.playedAt) return `ouviu ${formatDateTime(r.playedAt)}`
-  if (r.readAt) return `leu ${formatDateTime(r.readAt)}`
-  if (r.deliveredAt) return `recebeu ${formatDateTime(r.deliveredAt)}`
+  if (r.playedAt) return t('chat.receipts.played', { date: formatDateTime(r.playedAt) })
+  if (r.readAt) return t('chat.receipts.read', { date: formatDateTime(r.readAt) })
+  if (r.deliveredAt) return t('chat.receipts.delivered', { date: formatDateTime(r.deliveredAt) })
   return ''
 }
 
@@ -342,7 +343,8 @@ watch(
   }
 )
 
-const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Admin', member: '' }
+const roleLabel = (role: string) =>
+  role === 'superadmin' ? t('chat.roles.superadmin') : role === 'admin' ? t('chat.roles.admin') : ''
 </script>
 
 <template>
@@ -359,7 +361,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
             color="neutral"
             variant="ghost"
             size="sm"
-            aria-label="Voltar"
+            :aria-label="t('common.back')"
           />
           <UAvatar
             :alt="chat.name"
@@ -375,59 +377,59 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
             v-if="aiAvailable"
             :text="
               connection.aiConfigured || chat.aiEnabled
-                ? 'A IA responde automaticamente as mensagens recebidas neste chat'
-                : 'Configure o provedor de IA na página da conexão'
+                ? t('chat.aiHint')
+                : t('chat.aiNotConfigured')
             "
           >
             <label class="me-2 flex cursor-pointer items-center gap-2 text-sm text-muted">
               <UIcon name="i-lucide-bot" class="size-4" :class="chat.aiEnabled && 'text-primary'" />
-              <span class="hidden sm:inline">Utilização de IA</span>
+              <span class="hidden sm:inline">{{ t('chat.aiUsage') }}</span>
               <USwitch
                 :model-value="chat.aiEnabled"
                 :loading="savingAi"
                 :disabled="savingAi || (!connection.aiConfigured && !chat.aiEnabled)"
-                aria-label="Utilização de IA"
+                :aria-label="t('chat.aiUsage')"
                 @update:model-value="toggleAi"
               />
             </label>
           </UTooltip>
           <template v-if="canCall">
-            <UTooltip text="Ligação de voz">
+            <UTooltip :text="t('chat.voiceCall')">
               <UButton
                 icon="i-lucide-phone"
                 color="neutral"
                 variant="ghost"
-                aria-label="Ligação de voz"
+                :aria-label="t('chat.voiceCall')"
                 :disabled="inCall"
                 @click="call(false)"
               />
             </UTooltip>
-            <UTooltip v-if="canVideoCall" text="Ligação de vídeo">
+            <UTooltip v-if="canVideoCall" :text="t('chat.videoCall')">
               <UButton
                 icon="i-lucide-video"
                 color="neutral"
                 variant="ghost"
-                aria-label="Ligação de vídeo"
+                :aria-label="t('chat.videoCall')"
                 :disabled="inCall"
                 @click="call(true)"
               />
             </UTooltip>
           </template>
-          <UTooltip v-if="canSend" text="Buscar mensagens mais antigas no celular">
+          <UTooltip v-if="canSend" :text="t('chat.fetchOlderHint')">
             <UButton
               icon="i-lucide-history"
               color="neutral"
               variant="ghost"
-              aria-label="Buscar mensagens mais antigas no celular"
+              :aria-label="t('chat.fetchOlderHint')"
               @click="fetchFromPhone"
             />
           </UTooltip>
-          <UTooltip text="Informações">
+          <UTooltip :text="t('chat.info')">
             <UButton
               icon="i-lucide-info"
               color="neutral"
               variant="ghost"
-              aria-label="Informações"
+              :aria-label="t('chat.info')"
               @click="showInfo = true"
             />
           </UTooltip>
@@ -444,7 +446,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
         >
           <div v-if="hasMore" class="flex justify-center pb-2">
             <UButton
-              label="Carregar mais antigas"
+              :label="t('chat.loadOlder')"
               icon="i-lucide-chevrons-up"
               color="neutral"
               variant="outline"
@@ -454,7 +456,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
           </div>
           <div v-else-if="messages.length && canSend" class="flex justify-center pb-2">
             <UButton
-              label="Buscar mais antigas no celular"
+              :label="t('chat.fetchOlder')"
               icon="i-lucide-history"
               color="neutral"
               variant="ghost"
@@ -466,7 +468,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
           <UEmpty
             v-if="!messages.length"
             icon="i-lucide-message-square-dashed"
-            title="Nenhuma mensagem salva neste chat"
+            :title="t('chat.empty')"
             variant="naked"
             class="m-auto"
           />
@@ -485,7 +487,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                 v-if="m.type === 'system'"
                 class="mx-auto max-w-[80%] rounded-full bg-default px-3 py-1 text-center text-xs text-muted ring-1 ring-default"
               >
-                {{ m.text ?? 'Aviso do grupo' }}
+                {{ m.text ?? t('chat.groupNotice') }}
               </div>
 
               <div
@@ -525,7 +527,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                       >
                         <img
                           :src="m.media.url"
-                          :alt="m.media.fileName ?? 'imagem'"
+                          :alt="m.media.fileName ?? t('chat.image')"
                           loading="lazy"
                           class="max-h-80 max-w-full rounded-lg sm:max-w-80"
                         />
@@ -533,7 +535,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                       <img
                         v-else-if="m.media.type === 'sticker'"
                         :src="m.media.url"
-                        alt="figurinha"
+                        :alt="t('chat.sticker')"
                         loading="lazy"
                         class="max-w-36"
                       />
@@ -558,7 +560,9 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                       >
                         <UIcon name="i-lucide-file-down" class="size-5 shrink-0 text-primary" />
                         <span class="min-w-0">
-                          <span class="block truncate">{{ m.media.fileName ?? 'Documento' }}</span>
+                          <span class="block truncate">{{
+                            m.media.fileName ?? t('chat.document')
+                          }}</span>
                           <span class="block text-xs text-muted">
                             {{ formatBytes(m.media.size) }}
                           </span>
@@ -580,14 +584,20 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                           'text-error': m.media.status === 'failed',
                         }"
                       />
-                      {{ MEDIA_LABELS[m.media.type] }} ·
-                      <template v-if="m.media.status === 'pending'">baixando…</template>
-                      <template v-else-if="m.media.status === 'skipped'">não baixada</template>
+                      {{ mediaLabel(m.media.type) }} ·
+                      <template v-if="m.media.status === 'pending'">{{
+                        t('chat.media.downloading')
+                      }}</template>
+                      <template v-else-if="m.media.status === 'skipped'">{{
+                        t('chat.media.skipped')
+                      }}</template>
                       <UTooltip
                         v-else-if="m.media.status === 'failed'"
-                        :text="m.media.error ?? 'Erro desconhecido'"
+                        :text="m.media.error ?? t('chat.media.unknownError')"
                       >
-                        <span class="underline decoration-dotted">falha ao baixar</span>
+                        <span class="underline decoration-dotted">{{
+                          t('chat.media.failed')
+                        }}</span>
                       </UTooltip>
                       <template v-if="m.media.size"> · {{ formatBytes(m.media.size) }}</template>
                     </div>
@@ -612,7 +622,9 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                         {{ o.voters.join(', ') }}
                       </p>
                     </div>
-                    <p class="text-xs text-muted">{{ m.poll.totalVoters }} pessoa(s) votaram</p>
+                    <p class="text-xs text-muted">
+                      {{ t('chat.poll.voters', { n: m.poll.totalVoters }) }}
+                    </p>
                   </div>
 
                   <!-- Texto -->
@@ -629,9 +641,9 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
 
                   <!-- Rodapé da bolha -->
                   <div class="flex items-center justify-end gap-1.5 text-[11px] text-muted">
-                    <span v-if="m.deletedAt" class="italic">apagada</span>
+                    <span v-if="m.deletedAt" class="italic">{{ t('chat.deleted') }}</span>
                     <UTooltip v-if="m.editedAt" :text="formatDateTime(m.editedAt)">
-                      <span class="italic">editada</span>
+                      <span class="italic">{{ t('chat.edited') }}</span>
                     </UTooltip>
                     <span v-if="m.views" class="inline-flex items-center gap-0.5">
                       <UIcon name="i-lucide-eye" class="size-3" /> {{ m.views }}
@@ -679,8 +691,12 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                       @click="openReceipts = openReceipts === m.id ? null : m.id"
                     >
                       <UIcon name="i-lucide-check-check" class="size-3.5 text-sky-500" />
-                      Lida por {{ receiptSummary(m).read }} · entregue a
-                      {{ receiptSummary(m).delivered }}
+                      {{
+                        t('chat.receipts.summary', {
+                          read: receiptSummary(m).read,
+                          delivered: receiptSummary(m).delivered,
+                        })
+                      }}
                       <UIcon
                         name="i-lucide-chevron-down"
                         class="size-3 transition-transform"
@@ -710,7 +726,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                     color="neutral"
                     variant="ghost"
                     size="xs"
-                    aria-label="Responder"
+                    :aria-label="t('chat.reply')"
                     @click="replyTo = m"
                   />
                   <UPopover
@@ -723,7 +739,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                       color="neutral"
                       variant="ghost"
                       size="xs"
-                      aria-label="Reagir"
+                      :aria-label="t('chat.react')"
                     />
                     <template #content>
                       <div class="flex items-center gap-0.5 p-1">
@@ -741,7 +757,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                           color="neutral"
                           variant="ghost"
                           size="xs"
-                          aria-label="Remover reação"
+                          :aria-label="t('chat.removeReaction')"
                           @click="react(m, '')"
                         />
                       </div>
@@ -763,7 +779,9 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
             class="flex items-center gap-3 rounded-md border-s-3 border-primary bg-elevated/60 px-3 py-1.5 text-sm"
           >
             <div class="min-w-0 flex-1">
-              <p class="font-medium text-highlighted">Respondendo {{ replyTo.sender }}</p>
+              <p class="font-medium text-highlighted">
+                {{ t('chat.replyingTo', { name: replyTo.sender }) }}
+              </p>
               <p class="truncate text-muted">{{ replyTo.text ?? fallbackText(replyTo) }}</p>
             </div>
             <UButton
@@ -771,7 +789,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
               color="neutral"
               variant="ghost"
               size="xs"
-              aria-label="Cancelar resposta"
+              :aria-label="t('chat.cancelReply')"
               @click="replyTo = null"
             />
           </div>
@@ -783,14 +801,14 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
             <UIcon name="i-lucide-paperclip" class="size-4 text-muted" />
             <span class="min-w-0 truncate">{{ form.file.name }}</span>
             <span class="text-muted">{{ formatBytes(form.file.size) }}</span>
-            <UCheckbox v-model="form.asDocument" label="Enviar como documento" size="sm" />
+            <UCheckbox v-model="form.asDocument" :label="t('chat.asDocument')" size="sm" />
             <UButton
               icon="i-lucide-x"
               color="neutral"
               variant="ghost"
               size="xs"
               class="ms-auto"
-              aria-label="Remover anexo"
+              :aria-label="t('chat.removeAttachment')"
               @click="clearFile"
             />
           </div>
@@ -801,33 +819,42 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
             class="space-y-2 rounded-lg p-3 ring-1 ring-default"
             @submit.prevent="sendPoll"
           >
-            <UInput v-model="poll.name" placeholder="Pergunta da enquete" required class="w-full" />
+            <UInput
+              v-model="poll.name"
+              :placeholder="t('chat.poll.question')"
+              required
+              class="w-full"
+            />
             <div v-for="(_, i) in poll.options" :key="i" class="flex items-center gap-2">
-              <UInput v-model="poll.options[i]" :placeholder="`Opção ${i + 1}`" class="flex-1" />
+              <UInput
+                v-model="poll.options[i]"
+                :placeholder="t('chat.poll.optionN', { n: i + 1 })"
+                class="flex-1"
+              />
               <UButton
                 v-if="poll.options.length > 2"
                 icon="i-lucide-x"
                 color="neutral"
                 variant="ghost"
                 size="sm"
-                aria-label="Remover opção"
+                :aria-label="t('chat.poll.removeOption')"
                 @click="poll.options.splice(i, 1)"
               />
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <UButton
                 v-if="poll.options.length < 12"
-                label="Opção"
+                :label="t('chat.poll.option')"
                 icon="i-lucide-plus"
                 color="neutral"
                 variant="ghost"
                 size="sm"
                 @click="poll.options.push('')"
               />
-              <UCheckbox v-model="poll.multiple" label="Várias respostas" size="sm" />
+              <UCheckbox v-model="poll.multiple" :label="t('chat.poll.multiple')" size="sm" />
               <div class="ms-auto flex gap-2">
                 <UButton
-                  label="Cancelar"
+                  :label="t('common.cancel')"
                   color="neutral"
                   variant="ghost"
                   size="sm"
@@ -835,7 +862,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
                 />
                 <UButton
                   type="submit"
-                  label="Enviar enquete"
+                  :label="t('chat.poll.send')"
                   size="sm"
                   :loading="poll.processing"
                 />
@@ -846,21 +873,21 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
 
           <div class="flex items-end gap-1.5">
             <input ref="fileInput" type="file" hidden @change="pickFile" />
-            <UTooltip text="Anexar arquivo">
+            <UTooltip :text="t('chat.attach')">
               <UButton
                 icon="i-lucide-paperclip"
                 color="neutral"
                 variant="ghost"
-                aria-label="Anexar arquivo"
+                :aria-label="t('chat.attach')"
                 @click="fileInput?.click()"
               />
             </UTooltip>
-            <UTooltip text="Criar enquete">
+            <UTooltip :text="t('chat.poll.create')">
               <UButton
                 icon="i-lucide-chart-bar"
                 color="neutral"
                 :variant="showPoll ? 'soft' : 'ghost'"
-                aria-label="Criar enquete"
+                :aria-label="t('chat.poll.create')"
                 @click="showPoll = !showPoll"
               />
             </UTooltip>
@@ -869,13 +896,13 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
               :rows="1"
               :maxrows="6"
               autoresize
-              placeholder="Mensagem (Enter envia, Shift+Enter quebra linha)"
+              :placeholder="t('chat.composerPlaceholder')"
               class="flex-1"
               @keydown.enter.exact.prevent="send"
             />
             <UButton
               icon="i-lucide-send-horizontal"
-              aria-label="Enviar"
+              :aria-label="t('chat.send')"
               :loading="form.processing"
               :disabled="!form.text.trim() && !form.file"
               @click="send"
@@ -889,14 +916,14 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
           class="flex items-center gap-2 border-t border-default bg-default px-4 py-3 text-sm text-muted"
         >
           <UIcon name="i-lucide-wifi-off" class="size-4" />
-          Conexão offline: o histórico está disponível, mas não é possível enviar mensagens.
+          {{ t('chat.offline') }}
         </div>
       </div>
     </template>
   </UDashboardPanel>
 
   <!-- Painel de informações -->
-  <USlideover v-model:open="showInfo" title="Informações" :description="subtitle">
+  <USlideover v-model:open="showInfo" :title="t('chat.info')" :description="subtitle">
     <template #body>
       <div class="space-y-6 text-sm">
         <div class="flex flex-col items-center gap-2 text-center">
@@ -912,12 +939,14 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
         <p v-if="chat.description" class="whitespace-pre-wrap">{{ chat.description }}</p>
 
         <section v-if="chat.labels.length" class="space-y-2">
-          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">Etiquetas</h3>
+          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">
+            {{ t('connection.tabs.labels') }}
+          </h3>
           <div class="flex flex-wrap gap-1.5">
             <UBadge
               v-for="l in chat.labels"
               :key="l.id"
-              :label="l.name ?? `Etiqueta ${l.id}`"
+              :label="l.name ?? t('connection.labels.fallback', { id: l.id })"
               color="neutral"
               variant="subtle"
             />
@@ -925,25 +954,27 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
         </section>
 
         <section v-if="chat.group" class="space-y-2">
-          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">Configurações</h3>
+          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">
+            {{ t('chat.group.settings') }}
+          </h3>
           <p class="flex items-center gap-2">
             <UIcon name="i-lucide-message-square" class="size-4 text-muted" />
-            {{
-              chat.group.adminsOnlySend ? 'Só admins enviam mensagens' : 'Todos enviam mensagens'
-            }}
+            {{ chat.group.adminsOnlySend ? t('chat.group.adminsSend') : t('chat.group.allSend') }}
           </p>
           <p class="flex items-center gap-2">
             <UIcon name="i-lucide-pencil" class="size-4 text-muted" />
-            {{ chat.group.adminsOnlyEdit ? 'Só admins editam o grupo' : 'Todos editam o grupo' }}
+            {{ chat.group.adminsOnlyEdit ? t('chat.group.adminsEdit') : t('chat.group.allEdit') }}
           </p>
           <p v-if="chat.group.createdAt" class="flex items-center gap-2 text-muted">
             <UIcon name="i-lucide-calendar" class="size-4" />
-            Criado em {{ formatDateTime(chat.group.createdAt) }}
+            {{ t('chat.group.createdOn', { date: formatDateTime(chat.group.createdAt) }) }}
           </p>
         </section>
 
         <section v-if="chat.community" class="space-y-2">
-          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">Comunidade</h3>
+          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">
+            {{ t('whatsapp.chatTypes.community') }}
+          </h3>
           <ULink
             :to="urlFor('whatsapp.chats.show', { key, jid: chat.community.jid })"
             class="flex items-center gap-2 font-medium text-primary"
@@ -955,7 +986,7 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
 
         <section v-if="chat.communityGroups.length" class="space-y-2">
           <h3 class="text-xs font-medium tracking-wide text-muted uppercase">
-            Grupos da comunidade · {{ chat.communityGroups.length }}
+            {{ t('chat.communityGroups', { n: chat.communityGroups.length }) }}
           </h3>
           <ULink
             v-for="g in chat.communityGroups"
@@ -972,22 +1003,24 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
         </section>
 
         <section v-if="chat.newsletter" class="space-y-2">
-          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">Canal</h3>
-          <p>{{ chat.newsletter.subscribers ?? '—' }} inscritos</p>
+          <h3 class="text-xs font-medium tracking-wide text-muted uppercase">
+            {{ t('whatsapp.chatTypes.newsletter') }}
+          </h3>
+          <p>{{ t('chat.subscribers', { n: chat.newsletter.subscribers ?? '—' }) }}</p>
           <p
             v-if="chat.newsletter.verification === 'VERIFIED'"
             class="flex items-center gap-1.5 text-primary"
           >
-            <UIcon name="i-lucide-badge-check" class="size-4" /> Verificado
+            <UIcon name="i-lucide-badge-check" class="size-4" /> {{ t('chat.verified') }}
           </p>
           <p v-if="chat.newsletter.role" class="text-muted">
-            Seu papel: {{ chat.newsletter.role }}
+            {{ t('chat.yourRole', { role: chat.newsletter.role }) }}
           </p>
         </section>
 
         <section v-if="chat.participants.length" class="space-y-2">
           <h3 class="text-xs font-medium tracking-wide text-muted uppercase">
-            Participantes · {{ chat.participants.length }}
+            {{ t('chat.participants', { n: chat.participants.length }) }}
           </h3>
           <ul class="space-y-1">
             <li
@@ -998,8 +1031,8 @@ const ROLE_LABELS: Record<string, string> = { superadmin: 'Criador', admin: 'Adm
               <UAvatar :alt="p.name" size="sm" />
               <span class="min-w-0 flex-1 truncate">{{ p.name }}</span>
               <UBadge
-                v-if="ROLE_LABELS[p.role]"
-                :label="ROLE_LABELS[p.role]"
+                v-if="roleLabel(p.role)"
+                :label="roleLabel(p.role)"
                 size="sm"
                 variant="subtle"
               />

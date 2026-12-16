@@ -10,12 +10,13 @@ import { urlFor } from '~/client'
 import Logo from '~/components/logo.vue'
 import FlashMessages from '~/components/flash_messages.vue'
 import CallWidget from '~/components/call_widget.vue'
+import LocaleSelect from '~/components/locale_select.vue'
+import { t, uiLocale } from '~/i18n'
 
 const page = usePage()
-const user = computed(() => page.props.user)
 
 const navigation = computed<NavigationMenuItem[]>(() => [
-  { label: 'Início', icon: 'i-lucide-house', to: urlFor('dashboard'), exact: true },
+  { label: t('nav.home'), icon: 'i-lucide-house', to: urlFor('dashboard'), exact: true },
   {
     label: 'WhatsApp',
     icon: 'i-lucide-message-circle',
@@ -24,7 +25,7 @@ const navigation = computed<NavigationMenuItem[]>(() => [
     cacheFor: '30s',
   },
   { label: 'API', icon: 'i-lucide-code-xml', to: urlFor('api.docs') },
-  { label: 'Logs', icon: 'i-lucide-scroll-text', to: urlFor('logs.index') },
+  { label: t('nav.logs'), icon: 'i-lucide-scroll-text', to: urlFor('logs.index') },
 ])
 
 function logout() {
@@ -33,7 +34,7 @@ function logout() {
 </script>
 
 <template>
-  <UApp :toaster="{ position: 'top-right' }">
+  <UApp :toaster="{ position: 'top-right' }" :locale="uiLocale">
     <UDashboardGroup unit="rem" storage="local">
       <UDashboardSidebar
         collapsible
@@ -59,22 +60,18 @@ function logout() {
 
         <template #footer="{ collapsed }">
           <div class="flex w-full items-center gap-2" :class="collapsed ? 'flex-col' : ''">
-            <UUser
-              v-if="!collapsed"
-              :name="user?.fullName ?? 'Administrador'"
-              :description="`v${page.props.appVersion}`"
-              :avatar="{ icon: 'i-lucide-user', size: 'sm' }"
-              size="sm"
-              class="min-w-0 flex-1"
-            />
+            <span v-if="!collapsed" class="text-xs text-muted min-w-0 flex-1">
+              {{ page.props.appVersion }}
+            </span>
+            <LocaleSelect size="sm" />
             <UColorModeButton size="sm" />
-            <UTooltip text="Sair">
+            <UTooltip :text="t('nav.logout')">
               <UButton
                 icon="i-lucide-log-out"
                 color="neutral"
                 variant="ghost"
                 size="sm"
-                aria-label="Sair"
+                :aria-label="t('nav.logout')"
                 @click="logout"
               />
             </UTooltip>

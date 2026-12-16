@@ -1,8 +1,9 @@
 <script setup lang="ts">
-/** Um endpoint da documentação: descrição, parâmetros, exemplos e resposta. */
+/** One documented endpoint: description, parameters, examples and response. */
 import { computed, ref } from 'vue'
 import CodeBlock from '~/components/code_block.vue'
 import ApiFields from '~/components/api_fields.vue'
+import { t } from '~/i18n'
 import { curlExample, fetchExample, type Endpoint } from '~/lib/api_docs'
 
 const props = defineProps<{ endpoint: Endpoint; baseUrl: string }>()
@@ -67,16 +68,20 @@ const variantTabs = computed(
     <div class="space-y-6">
       <ApiFields
         v-if="endpoint.pathParams"
-        title="Parâmetros do caminho"
+        :title="t('apiDocs.endpoint.pathParams')"
         :fields="endpoint.pathParams"
       />
-      <ApiFields v-if="endpoint.query" title="Query string" :fields="endpoint.query" />
-      <ApiFields v-if="endpoint.body" title="Corpo (JSON)" :fields="endpoint.body" />
+      <ApiFields
+        v-if="endpoint.query"
+        :title="t('apiDocs.endpoint.query')"
+        :fields="endpoint.query"
+      />
+      <ApiFields v-if="endpoint.body" :title="t('apiDocs.endpoint.body')" :fields="endpoint.body" />
 
       <!-- Tipos de mensagem -->
       <div v-if="endpoint.variants" class="space-y-4">
         <h4 class="text-xs font-medium tracking-wide text-muted uppercase">
-          Tipos de mensagem (campo <code class="font-mono normal-case">type</code>)
+          {{ t('apiDocs.endpoint.messageTypes', { field: 'type' }) }}
         </h4>
         <div class="flex flex-wrap gap-1.5">
           <UButton
@@ -99,7 +104,7 @@ const variantTabs = computed(
             />
             <span class="text-sm text-muted">{{ variant.description }}</span>
           </div>
-          <ApiFields title="Campos" :fields="variant.fields" />
+          <ApiFields :title="t('apiDocs.endpoint.fields')" :fields="variant.fields" />
         </div>
       </div>
 
@@ -107,7 +112,9 @@ const variantTabs = computed(
       <div class="grid gap-4 xl:grid-cols-2">
         <div class="min-w-0 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="text-xs font-medium tracking-wide text-muted uppercase">Exemplo</h4>
+            <h4 class="text-xs font-medium tracking-wide text-muted uppercase">
+              {{ t('apiDocs.endpoint.example') }}
+            </h4>
             <UTabs
               v-model="language"
               :items="languages"
@@ -121,7 +128,9 @@ const variantTabs = computed(
         </div>
         <div class="min-w-0 space-y-2">
           <div class="flex h-7 items-center gap-2">
-            <h4 class="text-xs font-medium tracking-wide text-muted uppercase">Resposta</h4>
+            <h4 class="text-xs font-medium tracking-wide text-muted uppercase">
+              {{ t('apiDocs.endpoint.response') }}
+            </h4>
             <UBadge
               :label="String(endpoint.response.status)"
               :color="endpoint.response.status < 300 ? 'success' : 'error'"

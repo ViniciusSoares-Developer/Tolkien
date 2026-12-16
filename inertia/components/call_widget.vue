@@ -23,6 +23,7 @@ import {
   type RingingCall,
 } from '~/lib/calls/store'
 import { videoSupported } from '~/lib/calls/media'
+import { t } from '~/i18n'
 
 const toast = useToast()
 const expanded = ref(false)
@@ -66,12 +67,8 @@ const showVideo = computed(
 
 /* ------------------------------ Textos ------------------------------ */
 
-const STATUS_LABELS: Record<string, string> = {
-  offering: 'Chamando…',
-  ringing: 'Tocando…',
-  waiting: 'Aguardando entrada…',
-  connecting: 'Conectando…',
-}
+const STATUS_LABELS = ['offering', 'ringing', 'waiting', 'connecting'] as const
+type StatusLabel = (typeof STATUS_LABELS)[number]
 
 function formatDuration(seconds: number) {
   const s = Math.max(0, Math.floor(seconds))
@@ -86,20 +83,21 @@ const statusText = computed(() => {
   if (!call) return ''
   if (call.phase === 'ended') {
     const duration = call.durationSeconds ? ` · ${formatDuration(call.durationSeconds)}` : ''
-    return `${call.endedReason ?? 'Ligação encerrada.'}${duration}`
+    return `${call.endedReason ?? t('calls.ended.default')}${duration}`
   }
-  if (call.phase === 'starting' || !call.info) return 'Iniciando…'
+  if (call.phase === 'starting' || !call.info) return t('calls.status.starting')
   if (call.info.status === 'active' && call.info.activeAt) {
     return formatDuration((now.value - new Date(call.info.activeAt).getTime()) / 1000)
   }
-  return STATUS_LABELS[call.info.status] ?? 'Conectando…'
+  const status = call.info.status as StatusLabel
+  return t(`calls.status.${STATUS_LABELS.includes(status) ? status : 'connecting'}`)
 })
 
 /* ------------------------------ Ações ------------------------------ */
 
 function run(action: () => Promise<unknown>) {
   action().catch((error: Error) =>
-    toast.add({ title: 'Ligação', description: error.message, color: 'error' })
+    toast.add({ title: t('calls.call'), description: error.message, color: 'error' })
   )
 }
 
@@ -115,7 +113,7 @@ function reject(ringing: RingingCall) {
 watch(
   () => current.value?.error,
   (error) => {
-    if (error) toast.add({ title: 'Ligação', description: error, color: 'error' })
+    if (error) toast.add({ title: t('calls.call'), description: error, color: 'error' })
   }
 )
 
@@ -126,7 +124,7 @@ let ringTimer: ReturnType<typeof setInterval> | undefined
 
 function beep() {
   if (!ringContext) return
-  const t = ringContext.currentTime
+  const start = ringContext.currentTime
   for (const [offset, frequency] of [
     [0, 440],
     [0.45, 480],
@@ -134,12 +132,12 @@ function beep() {
     const osc = ringContext.createOscillator()
     const gain = ringContext.createGain()
     osc.frequency.value = frequency
-    gain.gain.setValueAtTime(0.0001, t + offset)
-    gain.gain.exponentialRampToValueAtTime(0.15, t + offset + 0.05)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + offset + 0.4)
+    gain.gain.setValueAtTime(0.0001, start + offset)
+    gain.gain.exponentialRampToValueAtTime(0.15, start + offset + 0.05)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.4)
     osc.connect(gain).connect(ringContext.destination)
-    osc.start(t + offset)
-    osc.stop(t + offset + 0.42)
+    osc.start(start + offset)
+    osc.stop(start + offset + 0.42)
   }
 }
 
@@ -178,7 +176,7 @@ watch(
       :key="r.id"
       class="pointer-events-auto w-80 rounded-xl border border-default bg-default p-4 shadow-xl"
       role="alertdialog"
-      :aria-label="`Chamada de ${r.peerName}`"
+      :aria-label="t('calls.callFrom', { name: r.peerName })"
     >
       <div class="flex items-center gap-3">
         <span class="relative flex size-11 shrink-0">
@@ -188,8 +186,15 @@ watch(
         <div class="min-w-0 flex-1">
           <p class="truncate font-semibold text-highlighted">{{ r.peerName }}</p>
           <p class="truncate text-sm text-muted">
-            {{ r.isVideo ? 'Chamada de vídeo' : 'Chamada de voz'
-            }}{{ r.isGroup ? ' em grupo' : '' }}
+            {{
+              r.isGroup
+                ? r.isVideo
+                  ? t('calls.groupVideoCall')
+                  : t('calls.groupVoiceCall')
+                : r.isVideo
+                  ? t('calls.videoCall')
+                  : t('calls.voiceCall')
+            }}
           </p>
         </div>
       </div>
@@ -199,14 +204,14 @@ watch(
           color="error"
           variant="soft"
           class="flex-1 justify-center"
-          label="Recusar"
+          :label="t('calls.decline')"
           @click="reject(r)"
         />
         <UButton
           icon="i-lucide-phone"
           color="success"
           class="flex-1 justify-center"
-          :label="r.isVideo ? 'Voz' : 'Atender'"
+          :label="r.isVideo ? t('calls.voice') : t('calls.answer')"
           @click="answer(r, false)"
         />
         <UButton
@@ -214,7 +219,7 @@ watch(
           icon="i-lucide-video"
           color="success"
           class="flex-1 justify-center"
-          label="Vídeo"
+          :label="t('calls.video')"
           @click="answer(r, true)"
         />
       </div>
@@ -230,16 +235,16 @@ watch(
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium text-highlighted">{{ c.peerName }}</p>
         <p class="text-xs text-muted">
-          {{ c.attached ? 'Em andamento em outra aba' : 'Ligação em andamento' }}
+          {{ c.attached ? t('calls.otherTab') : t('calls.inProgress') }}
         </p>
       </div>
-      <UButton size="xs" label="Voltar" @click="run(() => rejoinCall(c))" />
+      <UButton size="xs" :label="t('calls.rejoin')" @click="run(() => rejoinCall(c))" />
       <UButton
         size="xs"
         color="error"
         variant="soft"
         icon="i-lucide-phone-off"
-        aria-label="Encerrar"
+        :aria-label="t('calls.end')"
         @click="run(() => hangupOther(c))"
       />
     </div>
@@ -260,7 +265,7 @@ watch(
           v-if="!current.remoteVideo"
           class="absolute inset-0 grid place-items-center text-sm text-white/70"
         >
-          Aguardando vídeo de {{ current.peerName }}…
+          {{ t('calls.waitingVideo', { name: current.peerName }) }}
         </div>
         <video
           v-show="current.cameraOn"
@@ -276,7 +281,7 @@ watch(
           variant="soft"
           size="xs"
           class="absolute top-2 right-2"
-          :aria-label="expanded ? 'Reduzir' : 'Ampliar'"
+          :aria-label="expanded ? t('calls.shrink') : t('calls.expand')"
           @click="expanded = !expanded"
         />
       </div>
@@ -297,7 +302,7 @@ watch(
               class="flex items-center gap-1 text-xs text-error"
             >
               <span class="size-2 animate-pulse rounded-full bg-error" />
-              Gravando
+              {{ t('calls.recording') }}
             </p>
           </div>
         </div>
@@ -307,19 +312,19 @@ watch(
           class="mt-3 flex items-center gap-2 rounded-lg bg-primary/10 p-2 text-sm"
         >
           <UIcon name="i-lucide-video" class="size-4 text-primary" />
-          <span class="flex-1">{{ current.peerName }} quer ligar o vídeo</span>
-          <UButton size="xs" label="Ligar" @click="run(acceptVideoUpgrade)" />
+          <span class="flex-1">{{ t('calls.upgradeRequest', { name: current.peerName }) }}</span>
+          <UButton size="xs" :label="t('calls.turnOn')" @click="run(acceptVideoUpgrade)" />
           <UButton
             size="xs"
             color="neutral"
             variant="ghost"
-            label="Agora não"
+            :label="t('calls.notNow')"
             @click="declineVideoUpgrade"
           />
         </div>
 
         <div v-if="current.phase !== 'ended'" class="mt-4 flex items-center justify-center gap-3">
-          <UTooltip :text="current.muted ? 'Ativar microfone' : 'Silenciar microfone'">
+          <UTooltip :text="current.muted ? t('calls.unmute') : t('calls.mute')">
             <UButton
               :icon="current.muted ? 'i-lucide-mic-off' : 'i-lucide-mic'"
               :color="current.muted ? 'warning' : 'neutral'"
@@ -327,13 +332,13 @@ watch(
               size="lg"
               class="rounded-full"
               :disabled="current.phase !== 'live'"
-              :aria-label="current.muted ? 'Ativar microfone' : 'Silenciar microfone'"
+              :aria-label="current.muted ? t('calls.unmute') : t('calls.mute')"
               @click="toggleMute"
             />
           </UTooltip>
           <UTooltip
             v-if="canVideo && !current.isGroup"
-            :text="current.cameraOn ? 'Desligar câmera' : 'Ligar câmera'"
+            :text="current.cameraOn ? t('calls.cameraOff') : t('calls.cameraOn')"
           >
             <UButton
               :icon="current.cameraOn ? 'i-lucide-video' : 'i-lucide-video-off'"
@@ -342,30 +347,36 @@ watch(
               size="lg"
               class="rounded-full"
               :disabled="current.phase !== 'live' || current.info?.status !== 'active'"
-              :aria-label="current.cameraOn ? 'Desligar câmera' : 'Ligar câmera'"
+              :aria-label="current.cameraOn ? t('calls.cameraOff') : t('calls.cameraOn')"
               @click="run(toggleCamera)"
             />
           </UTooltip>
-          <UTooltip text="Desligar">
+          <UTooltip :text="t('calls.hangUp')">
             <UButton
               icon="i-lucide-phone-off"
               color="error"
               size="lg"
               class="rounded-full"
-              aria-label="Desligar"
+              :aria-label="t('calls.hangUp')"
               @click="hangup"
             />
           </UTooltip>
         </div>
         <div v-else class="mt-3 flex justify-end">
-          <UButton size="xs" color="neutral" variant="ghost" label="Fechar" @click="dismiss" />
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            :label="t('common.close')"
+            @click="dismiss"
+          />
         </div>
 
         <p
           v-if="current.phase === 'live' && current.info?.status === 'active'"
           class="mt-3 text-center text-xs text-dimmed"
         >
-          Use fone de ouvido para evitar eco.
+          {{ t('calls.headphones') }}
         </p>
       </div>
     </div>

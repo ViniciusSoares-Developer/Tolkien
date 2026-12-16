@@ -17,6 +17,7 @@ import WhatsappSession from '#models/whatsapp_session'
 import cache, { waCache } from '#services/cache_service'
 import { interactiveReply, REPLY_TYPES, type InteractiveReply } from './interactive_reply.js'
 import whatsapp from './whatsapp_service.js'
+import { t } from '#i18n/index'
 
 /**
  * Consultas de leitura usadas pelas telas e pela API do WhatsApp. Nunca
@@ -274,7 +275,7 @@ async function queryChats(
     aiEnabled: !!r.ai_enabled,
     lastMessage: r.last_type
       ? {
-          text: r.last_deleted_at ? 'Mensagem apagada' : (r.last_text as string | null),
+          text: r.last_deleted_at ? t('chat.messageDeleted') : (r.last_text as string | null),
           type: r.last_type as string,
           mediaType: r.last_media_type as string | null,
           fromMe: !!r.last_from_me,
@@ -531,7 +532,9 @@ export async function searchMessages(
     chatJid: r.chat_jid as string,
     chatName: nameOf(r.chat_jid),
     fromMe: !!r.from_me,
-    sender: r.from_me ? 'Você' : (r.push_name as string | null) || nameOf(r.sender_jid ?? ''),
+    sender: r.from_me
+      ? t('chat.you')
+      : (r.push_name as string | null) || nameOf(r.sender_jid ?? ''),
     type: r.type as string,
     snippet: r.snippet as string,
     rank: Number(r.rank),
@@ -607,7 +610,7 @@ async function queryMessages(sessionKey: string, chatJid: string, limit: number)
         id: m.id,
         messageId: m.messageId,
         fromMe: m.fromMe,
-        sender: m.fromMe ? 'Você' : m.pushName || nameOf(m.senderJid),
+        sender: m.fromMe ? t('chat.you') : m.pushName || nameOf(m.senderJid),
         senderJid: m.senderJid,
         type: m.type ?? 'unknown',
         text: m.text,
@@ -616,7 +619,10 @@ async function queryMessages(sessionKey: string, chatJid: string, limit: number)
         editedAt: isoOf(m.editedAt),
         deletedAt: isoOf(m.deletedAt),
         quoted: q
-          ? { sender: q.fromMe ? 'Você' : nameOf(q.senderJid), text: q.text ?? `[${q.type}]` }
+          ? {
+              sender: q.fromMe ? t('chat.you') : nameOf(q.senderJid),
+              text: q.text ?? `[${q.type}]`,
+            }
           : null,
         media: m.mediaType
           ? {

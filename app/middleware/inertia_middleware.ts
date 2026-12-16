@@ -4,6 +4,7 @@ import UserTransformer from '#transformers/user_transformer'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import { readFileSync } from 'node:fs'
 import app from '@adonisjs/core/services/app'
+import { DEFAULT_LOCALE } from '#i18n/index'
 
 /** Versão do sistema (campo `version` do package.json), lida uma vez no boot. */
 const APP_VERSION: string = JSON.parse(readFileSync(app.makePath('package.json'), 'utf8')).version
@@ -28,6 +29,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       appVersion: APP_VERSION,
+      locale: ctx.locale ?? DEFAULT_LOCALE,
     }
   }
 

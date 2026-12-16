@@ -2,6 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3'
 import { urlFor } from '~/client'
 import AuthLayout from '~/layouts/auth.vue'
+import { t } from '~/i18n'
 
 defineOptions({ layout: AuthLayout })
 
@@ -13,19 +14,19 @@ function submit() {
 </script>
 
 <template>
-  <Head title="Entrar" />
+  <Head :title="t('auth.signIn')" />
   <div class="space-y-8">
     <div class="space-y-2">
-      <h1 class="text-2xl font-semibold tracking-tight text-highlighted">Entrar</h1>
-      <p class="text-sm text-muted">Informe a chave de acesso definida no ambiente.</p>
+      <h1 class="text-2xl font-semibold tracking-tight text-highlighted">{{ t('auth.signIn') }}</h1>
+      <p class="text-sm text-muted">{{ t('auth.intro') }}</p>
     </div>
 
     <form class="space-y-5" @submit.prevent="submit">
       <UFormField
-        label="Chave de acesso"
+        :label="t('auth.accessKey')"
         name="accessKey"
         :error="form.errors.accessKey"
-        help="Configurada em APP_ACCESS_KEY no arquivo .env"
+        :help="t('auth.accessKeyHelp')"
       >
         <UInput
           v-model="form.accessKey"
@@ -41,7 +42,7 @@ function submit() {
 
       <UButton
         type="submit"
-        label="Entrar"
+        :label="t('auth.signIn')"
         size="lg"
         block
         :loading="form.processing"

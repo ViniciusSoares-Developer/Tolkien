@@ -14,8 +14,12 @@ import router from '@adonisjs/core/services/router'
 const WhatsappCallsController = () => import('#controllers/whatsapp_calls_controller')
 const LogsController = () => import('#controllers/logs_controller')
 const ApiCallsController = () => import('#controllers/api_calls_controller')
+const LocaleController = () => import('#controllers/locale_controller')
 
 router.on('/').renderInertia('home', {}).as('home')
+
+// Idioma da interface (cookie), disponível com ou sem login
+router.post('/locale', [LocaleController, 'update']).as('locale.update')
 
 router
   .group(() => {

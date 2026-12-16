@@ -4,6 +4,7 @@ import WhatsappAiSetting from '#models/whatsapp_ai_setting'
 import WhatsappSession from '#models/whatsapp_session'
 import WhatsappError from '#services/whatsapp/whatsapp_error'
 import whatsapp from '#services/whatsapp/whatsapp_service'
+import { t } from '#i18n/index'
 import {
   connectionStats,
   getConnection,
@@ -108,9 +109,7 @@ export default class ApiConnectionsController {
     }
     if (!qr) {
       throw new WhatsappError(
-        session.isOpen
-          ? 'A conexão já está aberta: não há QR code'
-          : 'Nenhum QR code disponível. Use /reconnect para gerar um novo.',
+        session.isOpen ? t('errors.qrConnectionOpen') : t('errors.qrNotAvailable'),
         { status: 404, code: 'qr_not_available' }
       )
     }

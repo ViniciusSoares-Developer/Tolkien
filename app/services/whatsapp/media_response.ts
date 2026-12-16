@@ -3,10 +3,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import WhatsappMessage from '#models/whatsapp_message'
 import { mediaAbsolutePath } from './media_downloader.js'
 import WhatsappError from './whatsapp_error.js'
+import { t } from '#i18n/index'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-const mediaNotFound = (message = 'Mídia não encontrada') =>
+const mediaNotFound = (message = t('errors.mediaNotFound')) =>
   new WhatsappError(message, { status: 404, code: 'media_not_found' })
 
 /**
@@ -27,7 +28,7 @@ export async function sendStoredMedia({ request, response }: HttpContext, id: st
 
   const path = mediaAbsolutePath(message.mediaPath)
   const info = await stat(path).catch(() => null)
-  if (!info) throw mediaNotFound('Arquivo não encontrado no disco')
+  if (!info) throw mediaNotFound(t('errors.mediaFileMissing'))
 
   response.header('Content-Type', message.mediaMime || 'application/octet-stream')
   response.header('Cache-Control', 'private, max-age=86400')

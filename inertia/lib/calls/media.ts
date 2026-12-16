@@ -15,6 +15,8 @@
  *          [6] rotação em quartos de volta, [7..] Annex-B
  */
 
+import { t } from '~/i18n'
+
 export const AUDIO = 1
 export const VIDEO = 2
 export const VIDEO_HEADER = 7
@@ -201,7 +203,7 @@ export class CallVideoSender {
 
   async start(onChunk: (data: Uint8Array, keyframe: boolean, timestamp90k: number) => void) {
     if (!videoSupported()) {
-      throw new Error('Este navegador não suporta vídeo nas ligações (WebCodecs).')
+      throw new Error(t('calls.errors.noWebCodecs'))
     }
     this.stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -229,7 +231,7 @@ export class CallVideoSender {
     const support = await VideoEncoder.isConfigSupported(config)
     if (!support.supported) {
       this.stop()
-      throw new Error('Este navegador não codifica H.264, necessário para o vídeo do WhatsApp.')
+      throw new Error(t('calls.errors.noH264'))
     }
 
     this.encoder = new VideoEncoder({

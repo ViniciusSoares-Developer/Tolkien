@@ -1,5 +1,6 @@
 <script setup lang="ts">
-/** Tabela de parâmetros de um endpoint. */
+/** Parameter table of an endpoint. */
+import { t } from '~/i18n'
 import type { Field } from '~/lib/api_docs'
 
 defineProps<{ title: string; fields: Field[] }>()
@@ -17,7 +18,7 @@ defineProps<{ title: string; fields: Field[] }>()
                 <code class="font-mono text-[13px] font-medium text-highlighted">{{ f.name }}</code>
                 <UBadge
                   v-if="f.required"
-                  label="obrigatório"
+                  :label="t('apiDocs.endpoint.required')"
                   color="error"
                   variant="soft"
                   size="sm"

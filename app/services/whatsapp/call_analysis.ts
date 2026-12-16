@@ -13,6 +13,7 @@ import {
 } from './ai_client.js'
 import { RECORDING_SAMPLE_RATE, recordingAbsolutePath } from './call_recorder.js'
 import WhatsappError from './whatsapp_error.js'
+import { t } from '#i18n/index'
 import { pubsub } from './whatsapp_pubsub.js'
 import { resolveNames } from './whatsapp_queries.js'
 import { enqueueCallAnalysis, type CallAnalysisJob } from './whatsapp_queue.js'
@@ -33,7 +34,7 @@ const CHUNK_SECONDS = 600
 /** Pico abaixo disso = trecho em silêncio (não manda: o Whisper inventa texto no silêncio). */
 const SILENCE_PEAK = 400
 
-type Speaker = 'Você' | 'Contato'
+type Speaker = 'You' | 'Contact'
 
 interface Line extends TranscriptSegment {
   speaker: Speaker
@@ -119,12 +120,12 @@ export async function transcribeRecording(
       const startSeconds = offset / (RECORDING_SAMPLE_RATE * STEREO_FRAME)
 
       const sides: [Speaker, Buffer, number][] = [
-        ['Você', left, leftPeak],
-        ['Contato', right, rightPeak],
+        ['You', left, leftPeak],
+        ['Contact', right, rightPeak],
       ]
       for (const [speaker, pcm, peak] of sides) {
         if (peak < SILENCE_PEAK) continue
-        const name = `${callId}-${speaker === 'Você' ? 'local' : 'remoto'}-${index}.wav`
+        const name = `${callId}-${speaker === 'You' ? 'local' : 'remote'}-${index}.wav`
         const segments = await transcribeAudio(settings, monoWav(pcm), name)
         for (const segment of segments) {
           lines.push({
@@ -161,13 +162,13 @@ export async function requestCallAnalysis(
     .where('call_id', callId)
     .first()
   if (!call) {
-    throw new WhatsappError('Ligação não encontrada', { status: 404, code: 'call_not_found' })
+    throw new WhatsappError(t('errors.callNotFound'), { status: 404, code: 'call_not_found' })
   }
   if (call.recordingStatus !== 'saved' || !call.recordingPath) {
-    throw WhatsappError.invalid('Esta ligação não tem gravação salva')
+    throw WhatsappError.invalid(t('errors.recordingNotFound'))
   }
   if (!(await WhatsappAiSetting.findForSession(sessionKey))) {
-    throw WhatsappError.invalid('Configure o provedor de IA da conexão antes de analisar')
+    throw WhatsappError.invalid(t('errors.aiNotConfiguredForAnalysis'))
   }
   await updateCall(call, {
     analysisStatus: 'pending',
@@ -191,7 +192,7 @@ export async function runCallAnalysis(job: Job<CallAnalysisJob>) {
   const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
   try {
     const settings = await WhatsappAiSetting.findForSession(sessionKey)
-    if (!settings) throw new AiError('Configure o provedor de IA da conexão')
+    if (!settings) throw new AiError(t('errors.aiNotConfigured'))
 
     await updateCall(call, { analysisStatus: 'processing', analysisError: null })
 
@@ -214,7 +215,7 @@ export async function runCallAnalysis(job: Job<CallAnalysisJob>) {
           direction: call.direction,
           durationSeconds: call.recordingDurationSeconds,
         })
-      : 'Nenhuma fala reconhecida na gravação.'
+      : t('calls.noSpeech')
 
     await updateCall(call, {
       analysis,

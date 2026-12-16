@@ -14,6 +14,12 @@ const routes = {
     tokens: [[0,"/"]],
     types: placeholder as Registry['home']['types'],
   },
+  'locale.update': {
+    methods: ["POST"],
+    pattern: '/locale',
+    tokens: [[0,"locale"]],
+    types: placeholder as Registry['locale.update']['types'],
+  },
   'session.create': {
     methods: ["GET","HEAD"],
     pattern: '/login',

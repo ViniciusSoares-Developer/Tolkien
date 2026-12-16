@@ -115,7 +115,7 @@ test.group('Gravação de ligações', (group) => {
         recordingAbsolutePath(recorder.relativePath),
         'CALL3'
       )
-      assert.equal(dialogue, '[00:00] Você: Alô, tudo bem?\n[00:01] Contato: Tudo ótimo, e você?')
+      assert.equal(dialogue, '[00:00] You: Alô, tudo bem?\n[00:01] Contact: Tudo ótimo, e você?')
       assert.lengthOf(seen, 2)
       // Endereço do próprio provedor: usa a chave do provedor.
       assert.equal(seen[0].auth, 'Bearer provider-key')
@@ -146,7 +146,7 @@ test.group('Gravação de ligações', (group) => {
         'CALL4'
       )
       assert.equal(requests, 1)
-      assert.equal(dialogue, '[00:00] Contato: Oi')
+      assert.equal(dialogue, '[00:00] Contact: Oi')
     } finally {
       server.close()
     }

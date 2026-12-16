@@ -13,6 +13,7 @@ import {
   searchMessagesValidator,
 } from '#validators/api'
 import { findSessionOrFail } from '#controllers/api_connections_controller'
+import { t } from '#i18n/index'
 
 /** Resposta padrão de envio. */
 function sent(message: WAMessage | undefined, chatJid: string, type: string) {
@@ -47,7 +48,7 @@ export default class ApiMessagesController {
     const type = String(request.input('type') ?? 'text') as keyof typeof messageValidators
     if (!MESSAGE_TYPES.includes(type)) {
       throw ApiError.badRequest(
-        `Tipo de mensagem inválido. Use: ${MESSAGE_TYPES.join(', ')}`,
+        t('errors.invalidMessageType', { types: MESSAGE_TYPES.join(', ') }),
         'invalid_message_type'
       )
     }

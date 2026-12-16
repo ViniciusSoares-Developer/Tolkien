@@ -6,6 +6,7 @@ import User from '#models/user'
 import { accessKeyValidator } from '#validators/user'
 import { secureCompare } from '#services/secure_compare'
 import type { HttpContext } from '@adonisjs/core/http'
+import { t } from '#i18n/index'
 
 /** Usuário único usado por quem entra com a chave de acesso. */
 const ACCESS_USER_EMAIL = 'acesso@tolkien.local'
@@ -28,12 +29,12 @@ export default class SessionController {
         level: 'warn',
         category: 'auth',
         event: 'login.failed',
-        message: 'Tentativa de login com chave de acesso inválida',
+        message: 'Login attempt with an invalid access key',
         data: { ip: request.ip(), userAgent: request.header('user-agent') },
       })
       // Atraso fixo para dificultar tentativas em massa.
       await sleep(800)
-      session.flashErrors({ accessKey: 'Chave de acesso inválida' })
+      session.flashErrors({ accessKey: t('errors.invalidAccessKey') })
       return response.redirect().back()
     }
 
@@ -47,7 +48,7 @@ export default class SessionController {
     activityLog.record({
       category: 'auth',
       event: 'login',
-      message: 'Login no painel',
+      message: 'Panel login',
       data: { ip: request.ip(), userAgent: request.header('user-agent') },
     })
     response.redirect().toRoute('whatsapp.index')
@@ -58,7 +59,7 @@ export default class SessionController {
     activityLog.record({
       category: 'auth',
       event: 'logout',
-      message: 'Logout do painel',
+      message: 'Panel logout',
       data: { ip: request.ip() },
     })
     response.redirect().toRoute('session.create')

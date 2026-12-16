@@ -4,7 +4,8 @@ import { router } from '@inertiajs/vue3'
 import { urlFor } from '~/client'
 import AppPage from '~/components/app_page.vue'
 import AppLayout from '~/layouts/app.vue'
-import { formatDateTime } from '~/lib/whatsapp'
+import { formatClock, formatDateTime } from '~/lib/whatsapp'
+import { t } from '~/i18n'
 
 defineOptions({ layout: AppLayout })
 
@@ -71,38 +72,50 @@ const props = defineProps<{
 
 /* --------------------------------- Rótulos -------------------------------- */
 
-const CATEGORIES: { value: Category; label: string; icon: string }[] = [
-  { value: 'connection', label: 'Conexões', icon: 'i-lucide-plug' },
-  { value: 'message', label: 'Mensagens', icon: 'i-lucide-message-square' },
-  { value: 'chat', label: 'Chats', icon: 'i-lucide-messages-square' },
-  { value: 'contact', label: 'Contatos', icon: 'i-lucide-contact' },
-  { value: 'group', label: 'Grupos', icon: 'i-lucide-users' },
-  { value: 'call', label: 'Ligações', icon: 'i-lucide-phone' },
-  { value: 'ai', label: 'IA', icon: 'i-lucide-bot' },
-  { value: 'queue', label: 'Filas', icon: 'i-lucide-list-checks' },
-  { value: 'auth', label: 'Acesso', icon: 'i-lucide-key-round' },
-  { value: 'api', label: 'API', icon: 'i-lucide-code-xml' },
-  { value: 'http', label: 'Painel (HTTP)', icon: 'i-lucide-globe' },
-  { value: 'system', label: 'Sistema', icon: 'i-lucide-server' },
-]
-const categoryOf = (value: Category) => CATEGORIES.find((c) => c.value === value)!
+const CATEGORY_ICONS: Record<Category, string> = {
+  connection: 'i-lucide-plug',
+  message: 'i-lucide-message-square',
+  chat: 'i-lucide-messages-square',
+  contact: 'i-lucide-contact',
+  group: 'i-lucide-users',
+  call: 'i-lucide-phone',
+  ai: 'i-lucide-bot',
+  queue: 'i-lucide-list-checks',
+  auth: 'i-lucide-key-round',
+  api: 'i-lucide-code-xml',
+  http: 'i-lucide-globe',
+  system: 'i-lucide-server',
+}
+const CATEGORIES = computed(() =>
+  (Object.keys(CATEGORY_ICONS) as Category[]).map((value) => ({
+    value,
+    label: t(`logs.categories.${value}`),
+    icon: CATEGORY_ICONS[value],
+  }))
+)
+const categoryOf = (value: Category) => CATEGORIES.value.find((c) => c.value === value)!
 
-const LEVELS: { value: Level; label: string; color: 'neutral' | 'info' | 'warning' | 'error' }[] = [
-  { value: 'debug', label: 'Debug', color: 'neutral' },
-  { value: 'info', label: 'Info', color: 'info' },
-  { value: 'warn', label: 'Aviso', color: 'warning' },
-  { value: 'error', label: 'Erro', color: 'error' },
-]
-const levelOf = (value: Level) => LEVELS.find((l) => l.value === value)!
+const LEVEL_COLORS: Record<Level, 'neutral' | 'info' | 'warning' | 'error'> = {
+  debug: 'neutral',
+  info: 'info',
+  warn: 'warning',
+  error: 'error',
+}
+const LEVELS = computed(() =>
+  (Object.keys(LEVEL_COLORS) as Level[]).map((value) => ({
+    value,
+    label: t(`logs.levels.${value}`),
+    color: LEVEL_COLORS[value],
+  }))
+)
+const levelOf = (value: Level) => LEVELS.value.find((l) => l.value === value)!
 
-const PERIODS: { value: Period; label: string }[] = [
-  { value: '1h', label: 'Última hora' },
-  { value: '24h', label: 'Últimas 24 horas' },
-  { value: '7d', label: 'Últimos 7 dias' },
-  { value: '30d', label: 'Últimos 30 dias' },
-  { value: 'all', label: 'Tudo' },
-  { value: 'custom', label: 'Personalizado' },
-]
+const PERIODS = computed(() =>
+  (['1h', '24h', '7d', '30d', 'all', 'custom'] as const).map((value) => ({
+    value,
+    label: t(`logs.periods.${value}`),
+  }))
+)
 
 /* --------------------------------- Filtros -------------------------------- */
 
@@ -199,7 +212,7 @@ const totalInPeriod = computed(() =>
 )
 
 const connectionItems = computed(() => [
-  { label: 'Todas as conexões', value: '' },
+  { label: t('logs.allConnections'), value: '' },
   ...props.connections.map((c) => ({ label: c.name, value: c.key })),
 ])
 
@@ -232,7 +245,7 @@ async function loadMore() {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     })
-    if (!response.ok) throw new Error(`Erro ${response.status}`)
+    if (!response.ok) throw new Error(t('calls.errors.http', { status: response.status }))
     const data = (await response.json()) as { logs: LogRow[]; hasMore: boolean }
     extra.value.push(...data.logs)
     extraHasMore.value = data.hasMore
@@ -272,22 +285,20 @@ onBeforeUnmount(() => {
 function formatTime(iso: string) {
   const date = new Date(iso)
   const today = new Date().toDateString() === date.toDateString()
-  return today
-    ? date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    : formatDateTime(iso)
+  return today ? formatClock(iso) : formatDateTime(iso)
 }
 </script>
 
 <template>
-  <AppPage title="Logs">
+  <AppPage :title="t('nav.logs')">
     <template #actions>
       <div class="flex items-center gap-2">
-        <USwitch v-model="live" label="Ao vivo" :disabled="!enabled" />
+        <USwitch v-model="live" :label="t('logs.live')" :disabled="!enabled" />
         <UButton
           icon="i-lucide-refresh-cw"
           color="neutral"
           variant="ghost"
-          aria-label="Atualizar"
+          :aria-label="t('logs.refresh')"
           :loading="loading"
           :disabled="!enabled"
           @click="router.reload({ only: ['logs', 'counts', 'hasMore'] })"
@@ -300,8 +311,8 @@ function formatTime(iso: string) {
       icon="i-lucide-database"
       color="warning"
       variant="subtle"
-      title="Log geral desligado"
-      description="Defina MONGODB_URL (e opcionalmente MONGODB_DATABASE e LOGS_RETENTION_DAYS) no .env e reinicie o servidor para gravar os logs no MongoDB."
+      :title="t('logs.disabledTitle')"
+      :description="t('logs.disabledDescription')"
     />
 
     <template v-else>
@@ -316,7 +327,7 @@ function formatTime(iso: string) {
       <!-- Categorias -->
       <div class="flex flex-wrap gap-2">
         <UButton
-          label="Todas"
+          :label="t('logs.allCategories')"
           size="sm"
           :color="filters.categories.length ? 'neutral' : 'primary'"
           :variant="filters.categories.length ? 'outline' : 'solid'"
@@ -350,15 +361,15 @@ function formatTime(iso: string) {
 
       <!-- Filtros -->
       <div class="flex flex-wrap items-end gap-3">
-        <UFormField label="Buscar" class="min-w-64 flex-1">
+        <UFormField :label="t('common.search')" class="min-w-64 flex-1">
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Mensagem, evento, caminho ou conexão"
+            :placeholder="t('logs.searchPlaceholder')"
             class="w-full"
           />
         </UFormField>
-        <UFormField label="Nível">
+        <UFormField :label="t('logs.level')">
           <USelectMenu
             :model-value="filters.levels"
             :items="
@@ -369,12 +380,12 @@ function formatTime(iso: string) {
             "
             value-key="value"
             multiple
-            placeholder="Todos"
+            :placeholder="t('common.all')"
             class="w-48"
             @update:model-value="(value: Level[]) => apply({ levels: value })"
           />
         </UFormField>
-        <UFormField label="Conexão">
+        <UFormField :label="t('logs.connection')">
           <USelect
             :model-value="filters.session"
             :items="connectionItems"
@@ -382,7 +393,7 @@ function formatTime(iso: string) {
             @update:model-value="(value: string) => apply({ session: value })"
           />
         </UFormField>
-        <UFormField label="Período">
+        <UFormField :label="t('logs.period')">
           <USelect
             :model-value="filters.period"
             :items="PERIODS"
@@ -392,7 +403,7 @@ function formatTime(iso: string) {
         </UFormField>
         <UButton
           v-if="hasFilters"
-          label="Limpar filtros"
+          :label="t('logs.clearFilters')"
           icon="i-lucide-x"
           color="neutral"
           variant="ghost"
@@ -401,14 +412,14 @@ function formatTime(iso: string) {
       </div>
 
       <div v-if="showCustom" class="flex flex-wrap items-end gap-3">
-        <UFormField label="De">
+        <UFormField :label="t('logs.from')">
           <UInput v-model="customFrom" type="datetime-local" class="w-56" />
         </UFormField>
-        <UFormField label="Até">
+        <UFormField :label="t('logs.to')">
           <UInput v-model="customTo" type="datetime-local" class="w-56" />
         </UFormField>
         <UButton
-          label="Aplicar intervalo"
+          :label="t('logs.applyRange')"
           icon="i-lucide-calendar-range"
           color="neutral"
           variant="outline"
@@ -416,7 +427,7 @@ function formatTime(iso: string) {
           @click="applyCustomRange"
         />
       </div>
-      <p class="-mt-2 text-xs text-muted">Registros guardados por {{ retentionDays }} dias.</p>
+      <p class="-mt-2 text-xs text-muted">{{ t('logs.retention', { n: retentionDays }) }}</p>
 
       <!-- Registros -->
       <UCard class="min-w-0" :ui="{ body: 'p-0 sm:p-0', root: 'overflow-y-auto' }">
@@ -459,23 +470,23 @@ function formatTime(iso: string) {
             </button>
             <div v-if="expanded.has(log.id)" class="min-w-0 space-y-3 bg-elevated/30 px-4 py-3">
               <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-                <dt class="text-muted">Data</dt>
+                <dt class="text-muted">{{ t('logs.date') }}</dt>
                 <dd class="font-mono break-all">{{ formatDateTime(log.at) }} ({{ log.at }})</dd>
                 <template v-if="log.sessionKey">
-                  <dt class="text-muted">Conexão</dt>
+                  <dt class="text-muted">{{ t('logs.connection') }}</dt>
                   <dd class="font-mono break-all">
                     {{ log.sessionName ?? '' }}
                     <span class="text-dimmed">{{ log.sessionKey }}</span>
                   </dd>
                 </template>
                 <template v-if="log.http">
-                  <dt class="text-muted">Requisição</dt>
+                  <dt class="text-muted">{{ t('logs.request') }}</dt>
                   <dd class="font-mono break-all">
-                    {{ log.http.method }} {{ log.http.path }} → {{ log.http.status }} em
-                    {{ log.http.durationMs }} ms
+                    {{ log.http.method }} {{ log.http.path }} → {{ log.http.status }}
+                    {{ t('logs.durationIn', { ms: log.http.durationMs }) }}
                   </dd>
                   <template v-if="log.http.route">
-                    <dt class="text-muted">Rota</dt>
+                    <dt class="text-muted">{{ t('logs.route') }}</dt>
                     <dd class="font-mono break-all">{{ log.http.route }}</dd>
                   </template>
                   <template v-if="log.http.ip">
@@ -483,7 +494,7 @@ function formatTime(iso: string) {
                     <dd class="font-mono break-all">{{ log.http.ip }}</dd>
                   </template>
                   <template v-if="log.http.userAgent">
-                    <dt class="text-muted">Navegador</dt>
+                    <dt class="text-muted">{{ t('logs.browser') }}</dt>
                     <dd class="font-mono break-all">{{ log.http.userAgent }}</dd>
                   </template>
                 </template>
@@ -498,12 +509,8 @@ function formatTime(iso: string) {
         <UEmpty
           v-else
           icon="i-lucide-scroll-text"
-          title="Nenhum registro"
-          :description="
-            hasFilters
-              ? 'Nada encontrado com estes filtros.'
-              : 'Os eventos aparecem aqui conforme acontecem.'
-          "
+          :title="t('logs.empty')"
+          :description="hasFilters ? t('logs.emptyFiltered') : t('logs.emptyHint')"
           variant="naked"
           class="py-12"
         />
@@ -512,14 +519,14 @@ function formatTime(iso: string) {
       <div v-if="rows.length" class="flex items-center justify-center gap-3">
         <UButton
           v-if="hasMore"
-          label="Carregar mais"
+          :label="t('logs.loadMore')"
           icon="i-lucide-chevrons-down"
           color="neutral"
           variant="outline"
           :loading="loadingMore"
           @click="loadMore"
         />
-        <p v-else class="text-sm text-muted">Fim dos registros deste filtro.</p>
+        <p v-else class="text-sm text-muted">{{ t('logs.end') }}</p>
         <p v-if="loadError" class="text-sm text-error">{{ loadError }}</p>
       </div>
     </template>

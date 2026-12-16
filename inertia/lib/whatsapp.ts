@@ -1,22 +1,24 @@
 /** Helpers de exibição compartilhados pelas telas do WhatsApp. */
+import { locale, t, type MessageKey } from '~/i18n'
 
 /** Cores semânticas do Nuxt UI */
 export type StatusColor = 'success' | 'warning' | 'neutral' | 'error'
 
-export const CONNECTION_STATUS: Record<
-  string,
-  { label: string; color: StatusColor; icon: string }
-> = {
-  open: { label: 'Conectado', color: 'success', icon: 'i-lucide-circle-check' },
-  connecting: { label: 'Conectando', color: 'warning', icon: 'i-lucide-loader' },
-  qr: { label: 'Aguardando QR', color: 'warning', icon: 'i-lucide-qr-code' },
-  closed: { label: 'Desconectado', color: 'neutral', icon: 'i-lucide-circle-pause' },
-  replaced: { label: 'Aberto em outro lugar', color: 'error', icon: 'i-lucide-monitor-x' },
-  logged_out: { label: 'Deslogado', color: 'error', icon: 'i-lucide-log-out' },
+const CONNECTION_STATUS: Record<string, { color: StatusColor; icon: string }> = {
+  open: { color: 'success', icon: 'i-lucide-circle-check' },
+  connecting: { color: 'warning', icon: 'i-lucide-loader' },
+  qr: { color: 'warning', icon: 'i-lucide-qr-code' },
+  closed: { color: 'neutral', icon: 'i-lucide-circle-pause' },
+  replaced: { color: 'error', icon: 'i-lucide-monitor-x' },
+  logged_out: { color: 'error', icon: 'i-lucide-log-out' },
 }
 
-export const connectionStatus = (status: string) =>
-  CONNECTION_STATUS[status] ?? { label: status, color: 'neutral' as const, icon: 'i-lucide-circle' }
+/** Rótulo, cor e ícone do status de uma conexão. */
+export function connectionStatus(status: string) {
+  const known = CONNECTION_STATUS[status]
+  if (!known) return { label: status, color: 'neutral' as const, icon: 'i-lucide-circle' }
+  return { ...known, label: t(`whatsapp.connectionStatus.${status}` as MessageKey) }
+}
 
 export const CHAT_TYPE_ICONS: Record<string, string> = {
   individual: 'i-lucide-user',
@@ -27,67 +29,46 @@ export const CHAT_TYPE_ICONS: Record<string, string> = {
   broadcast: 'i-lucide-radio',
 }
 
-export const CHAT_TYPES: Record<string, string> = {
-  individual: 'Conversa',
-  group: 'Grupo',
-  community: 'Comunidade',
-  newsletter: 'Canal',
-  status: 'Status',
-  broadcast: 'Transmissão',
+/** Busca `prefix.name` no catálogo; devolve `null` se não houver tradução. */
+function label(prefix: string, name: string | null | undefined) {
+  if (!name) return null
+  const key = `${prefix}.${name}` as MessageKey
+  const text = t(key)
+  return text === key ? null : text
 }
 
-export const CALL_STATUS: Record<string, string> = {
-  offer: 'Recebendo',
-  ringing: 'Tocando',
-  preaccept: 'Atendendo',
-  accept: 'Atendida',
-  reject: 'Recusada',
-  timeout: 'Perdida',
-  terminate: 'Encerrada',
-  transport: 'Em andamento',
-  relaylatency: 'Em andamento',
+/** Tipo do chat (Conversa, Grupo…). */
+export const chatTypeLabel = (type: string) => label('whatsapp.chatTypes', type) ?? type
+
+/** Estado de uma ligação no histórico. */
+export const callStatusLabel = (status: string) => label('whatsapp.callStatus', status) ?? status
+
+/** Rótulo com emoji de um tipo de mídia (📷 Foto…). */
+export const mediaLabel = (type: string | null | undefined) => label('whatsapp.media', type)
+
+/** Rótulo para tipos de mensagem sem texto. */
+export const messageTypeLabel = (type: string | null | undefined) =>
+  label('whatsapp.messageTypes', type)
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+function formatter(options: Intl.DateTimeFormatOptions) {
+  const id = `${locale.value}|${JSON.stringify(options)}`
+  let f = formatters.get(id)
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale.value, options)
+    formatters.set(id, f)
+  }
+  return f
 }
 
-export const MEDIA_LABELS: Record<string, string> = {
-  image: '📷 Foto',
-  video: '🎥 Vídeo',
-  audio: '🎤 Áudio',
-  document: '📄 Documento',
-  sticker: '🏷️ Figurinha',
-}
-
-/** Rótulos para tipos de mensagem sem texto. */
-export const MESSAGE_TYPE_LABELS: Record<string, string> = {
-  system: 'Aviso do sistema',
-  locationMessage: '📍 Localização',
-  liveLocationMessage: '📍 Localização em tempo real',
-  contactMessage: '👤 Contato',
-  contactsArrayMessage: '👥 Contatos',
-  pollCreationMessage: '📊 Enquete',
-  pollCreationMessageV2: '📊 Enquete',
-  pollCreationMessageV3: '📊 Enquete',
-  eventMessage: '📅 Evento',
-  groupInviteMessage: '✉️ Convite de grupo',
-  callLogMesssage: '📞 Chamada',
-  buttonsMessage: '🔘 Botões',
-  interactiveMessage: '🔘 Mensagem interativa',
-  listMessage: '📋 Lista',
-  templateMessage: '🔘 Botões',
-  buttonsResponseMessage: '↩️ Resposta de botão',
-  listResponseMessage: '↩️ Resposta de lista',
-  templateButtonReplyMessage: '↩️ Resposta de botão',
-  interactiveResponseMessage: '↩️ Resposta',
-  albumMessage: '🖼️ Álbum',
-  pinInChatMessage: '📌 Mensagem fixada',
-}
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
-const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
-const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' })
-
-export const formatDateTime = (iso: string | null) => (iso ? dateTime.format(new Date(iso)) : '—')
-export const formatTime = (iso: string | null) => (iso ? time.format(new Date(iso)) : '')
-export const formatDay = (iso: string | null) => (iso ? day.format(new Date(iso)) : '')
+export const formatDateTime = (iso: string | null) =>
+  iso ? formatter({ dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso)) : '—'
+export const formatTime = (iso: string | null) =>
+  iso ? formatter({ timeStyle: 'short' }).format(new Date(iso)) : ''
+export const formatDay = (iso: string | null) =>
+  iso ? formatter({ dateStyle: 'full' }).format(new Date(iso)) : ''
+export const formatClock = (iso: string) =>
+  formatter({ hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(iso))
 
 /** Hora se for hoje, senão data curta. */
 export function formatRelative(iso: string | null) {
@@ -95,8 +76,8 @@ export function formatRelative(iso: string | null) {
   const date = new Date(iso)
   const today = new Date()
   return date.toDateString() === today.toDateString()
-    ? time.format(date)
-    : date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+    ? formatter({ timeStyle: 'short' }).format(date)
+    : formatter({ day: '2-digit', month: '2-digit', year: '2-digit' }).format(date)
 }
 
 export function formatPhone(phone: string | null) {
@@ -115,12 +96,4 @@ export function formatBytes(bytes: number | null) {
     unit++
   }
   return `${value.toFixed(value < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`
-}
-
-/** Iniciais para avatares. */
-export function initials(name: string) {
-  const clean = name.replace(/^\+/, '').trim()
-  if (/^\d/.test(clean)) return '#'
-  const [a, b] = clean.split(/\s+/)
-  return ((a?.[0] ?? '') + (b?.[0] ?? '')).toUpperCase() || '?'
 }

@@ -1,0 +1,78 @@
+import type { Params } from '../index'
+
+const plural = (n: Params[string], one: string, other: string) =>
+  `${n ?? 0} ${Number(n) === 1 ? one : other}`
+
+/** Chat page (/whatsapp/:key/chats/:jid). */
+export default {
+  chat: {
+    call: 'Call',
+    participantsCount: (p: Params) => plural(p.n, 'participant', 'participants'),
+    subscribers: (p: Params) => plural(p.n, 'subscriber', 'subscribers'),
+    aiHint: 'The AI automatically replies to messages received in this chat',
+    aiNotConfigured: 'Set up the AI provider on the connection page',
+    aiUsage: 'AI usage',
+    voiceCall: 'Voice call',
+    videoCall: 'Video call',
+    fetchOlderHint: 'Fetch older messages from the phone',
+    fetchOlder: 'Fetch older from the phone',
+    loadOlder: 'Load older',
+    info: 'Info',
+    empty: 'No messages saved in this chat',
+    groupNotice: 'Group notice',
+    image: 'image',
+    sticker: 'sticker',
+    document: 'Document',
+    media: {
+      downloading: 'downloading…',
+      skipped: 'not downloaded',
+      failed: 'download failed',
+      unknownError: 'Unknown error',
+    },
+    poll: {
+      voters: (p: Params) => `${p.n ?? 0} ${Number(p.n) === 1 ? 'person voted' : 'people voted'}`,
+      question: 'Poll question',
+      optionN: 'Option {n}',
+      option: 'Option',
+      removeOption: 'Remove option',
+      multiple: 'Multiple answers',
+      send: 'Send poll',
+      create: 'Create poll',
+    },
+    deleted: 'deleted',
+    edited: 'edited',
+    receipts: {
+      played: 'listened {date}',
+      read: 'read {date}',
+      delivered: 'received {date}',
+      summary: 'Read by {read} · delivered to {delivered}',
+    },
+    reply: 'Reply',
+    react: 'React',
+    removeReaction: 'Remove reaction',
+    replyingTo: 'Replying to {name}',
+    cancelReply: 'Cancel reply',
+    asDocument: 'Send as document',
+    removeAttachment: 'Remove attachment',
+    attach: 'Attach file',
+    composerPlaceholder: 'Message (Enter sends, Shift+Enter adds a line)',
+    send: 'Send',
+    offline: 'Connection offline: the history is available, but messages cannot be sent.',
+    group: {
+      settings: 'Settings',
+      adminsSend: 'Only admins send messages',
+      allSend: 'Everyone sends messages',
+      adminsEdit: 'Only admins edit the group',
+      allEdit: 'Everyone edits the group',
+      createdOn: 'Created on {date}',
+    },
+    communityGroups: 'Community groups · {n}',
+    verified: 'Verified',
+    yourRole: 'Your role: {role}',
+    participants: 'Participants · {n}',
+    roles: {
+      superadmin: 'Creator',
+      admin: 'Admin',
+    },
+  },
+}

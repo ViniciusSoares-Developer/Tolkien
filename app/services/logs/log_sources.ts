@@ -3,7 +3,7 @@ import type { LogCategory, LogInput, LogLevel } from './activity_log.js'
 
 /**
  * Como cada fonte vira um registro do log geral: categoria, nível e uma
- * mensagem curta em português.
+ * mensagem curta em inglês (idioma principal; o log é gravado num idioma só).
  */
 
 /* ---------------------------- Eventos do WhatsApp ---------------------------- */
@@ -17,41 +17,41 @@ interface EventRule {
 }
 
 const EVENT_RULES: Record<string, EventRule> = {
-  'connection.update': { category: 'connection', label: 'Conexão atualizada' },
-  'connection.qr': { category: 'connection', label: 'QR code gerado', omitData: true },
-  'connection.reconnecting': { category: 'connection', label: 'Reconectando', level: 'warn' },
-  'history.sync': { category: 'connection', label: 'Histórico sincronizado' },
-  'messages.upsert': { category: 'message', label: 'Mensagens novas' },
-  'messages.update': { category: 'message', label: 'Mensagens atualizadas' },
-  'messages.delete': { category: 'message', label: 'Mensagens apagadas' },
-  'messages.reaction': { category: 'message', label: 'Reações' },
+  'connection.update': { category: 'connection', label: 'Connection updated' },
+  'connection.qr': { category: 'connection', label: 'QR code generated', omitData: true },
+  'connection.reconnecting': { category: 'connection', label: 'Reconnecting', level: 'warn' },
+  'history.sync': { category: 'connection', label: 'History synced' },
+  'messages.upsert': { category: 'message', label: 'New messages' },
+  'messages.update': { category: 'message', label: 'Messages updated' },
+  'messages.delete': { category: 'message', label: 'Messages deleted' },
+  'messages.reaction': { category: 'message', label: 'Reactions' },
   'messages.receipt': {
     category: 'message',
-    label: 'Confirmações de entrega/leitura',
+    label: 'Delivery/read receipts',
     level: 'debug',
   },
-  'media.downloaded': { category: 'message', label: 'Mídia baixada' },
-  'media.failed': { category: 'message', label: 'Falha ao baixar mídia', level: 'warn' },
-  'chats.upsert': { category: 'chat', label: 'Chats novos' },
-  'chats.update': { category: 'chat', label: 'Chats atualizados' },
-  'chats.delete': { category: 'chat', label: 'Chats apagados' },
-  'labels.edit': { category: 'chat', label: 'Etiqueta editada' },
-  'labels.association': { category: 'chat', label: 'Etiqueta aplicada/removida' },
-  'blocklist.update': { category: 'contact', label: 'Bloqueios atualizados' },
-  'contacts.upsert': { category: 'contact', label: 'Contatos novos' },
-  'contacts.update': { category: 'contact', label: 'Contatos atualizados' },
-  'groups.upsert': { category: 'group', label: 'Grupos novos' },
-  'groups.update': { category: 'group', label: 'Grupos atualizados' },
-  'groups.participants': { category: 'group', label: 'Participantes do grupo' },
-  'groups.join_request': { category: 'group', label: 'Pedido para entrar no grupo' },
-  'newsletter.reaction': { category: 'chat', label: 'Reação em canal', level: 'debug' },
-  'newsletter.view': { category: 'chat', label: 'Visualização em canal', level: 'debug' },
-  'call': { category: 'call', label: 'Chamada (aviso do WhatsApp)' },
-  'call.incoming': { category: 'call', label: 'Ligação recebida tocando' },
-  'call.state': { category: 'call', label: 'Ligação mudou de estado', level: 'debug' },
-  'call.ended': { category: 'call', label: 'Ligação encerrada' },
-  'call.recorded': { category: 'call', label: 'Gravação da ligação salva' },
-  'call.analyzed': { category: 'call', label: 'Ligação analisada pela IA', omitData: true },
+  'media.downloaded': { category: 'message', label: 'Media downloaded' },
+  'media.failed': { category: 'message', label: 'Media download failed', level: 'warn' },
+  'chats.upsert': { category: 'chat', label: 'New chats' },
+  'chats.update': { category: 'chat', label: 'Chats updated' },
+  'chats.delete': { category: 'chat', label: 'Chats deleted' },
+  'labels.edit': { category: 'chat', label: 'Label edited' },
+  'labels.association': { category: 'chat', label: 'Label applied/removed' },
+  'blocklist.update': { category: 'contact', label: 'Blocklist updated' },
+  'contacts.upsert': { category: 'contact', label: 'New contacts' },
+  'contacts.update': { category: 'contact', label: 'Contacts updated' },
+  'groups.upsert': { category: 'group', label: 'New groups' },
+  'groups.update': { category: 'group', label: 'Groups updated' },
+  'groups.participants': { category: 'group', label: 'Group participants' },
+  'groups.join_request': { category: 'group', label: 'Group join request' },
+  'newsletter.reaction': { category: 'chat', label: 'Channel reaction', level: 'debug' },
+  'newsletter.view': { category: 'chat', label: 'Channel view', level: 'debug' },
+  'call': { category: 'call', label: 'Call (WhatsApp notice)' },
+  'call.incoming': { category: 'call', label: 'Incoming call ringing' },
+  'call.state': { category: 'call', label: 'Call state changed', level: 'debug' },
+  'call.ended': { category: 'call', label: 'Call ended' },
+  'call.recorded': { category: 'call', label: 'Call recording saved' },
+  'call.analyzed': { category: 'call', label: 'Call analyzed by AI', omitData: true },
 }
 
 /** Eventos de volume alto e pouco valor para o histórico. */
@@ -146,7 +146,7 @@ export function appLogToLog(entry: AppLogEntry, minLevel: LogLevel): LogInput | 
     category: appCategory(entry.message, bindings),
     event: bindings.module ? `app.${String(bindings.module)}` : 'app',
     sessionKey,
-    message: entry.message || '(sem mensagem)',
+    message: entry.message || '(no message)',
     data: Object.keys(data).length ? data : undefined,
   }
 }

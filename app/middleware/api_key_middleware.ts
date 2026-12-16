@@ -3,6 +3,7 @@ import type { NextFn } from '@adonisjs/core/types/http'
 import ApiError from '#exceptions/api_error'
 import { apiKeyFromHeaders, configuredApiKey, isValidApiKey } from '#services/api_key'
 import activityLog from '#services/logs/activity_log'
+import { t } from '#i18n/index'
 
 /**
  * Autentica a API REST pela chave definida em `API_KEY`, enviada em
@@ -12,7 +13,7 @@ export default class ApiKeyMiddleware {
   async handle({ request }: HttpContext, next: NextFn) {
     const expected = configuredApiKey()
     if (!expected) {
-      throw new ApiError(503, 'api_disabled', 'A API está desligada: defina API_KEY no .env')
+      throw new ApiError(503, 'api_disabled', t('errors.apiDisabled'))
     }
 
     const given = apiKeyFromHeaders(request.headers())
@@ -22,10 +23,10 @@ export default class ApiKeyMiddleware {
         level: 'warn',
         category: 'auth',
         event: 'api_key.rejected',
-        message: given ? 'Chave da API inválida' : 'Requisição à API sem chave',
+        message: given ? 'Invalid API key' : 'API request without a key',
         data: { path: request.url(), method: request.method(), ip: request.ip() },
       })
-      throw new ApiError(401, 'unauthorized', 'Chave da API ausente ou inválida')
+      throw new ApiError(401, 'unauthorized', t('errors.apiUnauthorized'))
     }
 
     return next()

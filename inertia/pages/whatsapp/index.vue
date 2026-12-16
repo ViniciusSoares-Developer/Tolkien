@@ -6,6 +6,7 @@ import AppPage from '~/components/app_page.vue'
 import AppLayout from '~/layouts/app.vue'
 import { cacheTags, channels, reloadOnce, useRealtime } from '~/lib/realtime'
 import { connectionStatus, formatDateTime, formatPhone } from '~/lib/whatsapp'
+import { t } from '~/i18n'
 
 defineOptions({ layout: AppLayout })
 
@@ -36,47 +37,45 @@ const openCreate = () => {
 const createConnection = () =>
   create.post(urlFor('whatsapp.store'), { onSuccess: () => (createOpen.value = false) })
 
-const historyOptions = [
+const historyOptions = computed(() => [
   {
     value: true,
-    label: 'Coletar histórico antigo',
-    description:
-      'Importa as conversas e mensagens que já estão no celular. Pode levar alguns minutos.',
+    label: t('connections.importHistory'),
+    description: t('connections.importHistoryDescription'),
     icon: 'i-lucide-history',
   },
   {
     value: false,
-    label: 'Apenas novas mensagens',
-    description:
-      'Salva só as mensagens recebidas e enviadas a partir da conexão. Chats e contatos são importados.',
+    label: t('connections.newOnly'),
+    description: t('connections.newOnlyDescription'),
     icon: 'i-lucide-message-square-plus',
   },
-]
+])
 
 const summary = computed(() => {
   const count = (statuses: string[]) =>
     props.connections.filter((c) => statuses.includes(c.status)).length
   return [
     {
-      label: 'Total',
+      label: t('connections.total'),
       value: props.connections.length,
       icon: 'i-lucide-smartphone',
       color: 'text-highlighted',
     },
     {
-      label: 'Conectadas',
+      label: t('connections.connected'),
       value: count(['open']),
       icon: 'i-lucide-circle-check',
       color: 'text-success',
     },
     {
-      label: 'Aguardando',
+      label: t('connections.waiting'),
       value: count(['connecting', 'qr']),
       icon: 'i-lucide-qr-code',
       color: 'text-warning',
     },
     {
-      label: 'Offline',
+      label: t('connections.offline'),
       value: count(['closed', 'replaced', 'logged_out']),
       icon: 'i-lucide-circle-pause',
       color: 'text-muted',
@@ -90,7 +89,7 @@ const summary = computed(() => {
     <template #actions>
       <UButton
         icon="i-lucide-plus"
-        label="Nova conexão"
+        :label="t('connections.new')"
         :loading="create.processing"
         @click="openCreate"
       />
@@ -123,14 +122,16 @@ const summary = computed(() => {
                 :ui="{ root: 'bg-primary/10', icon: 'text-primary' }"
               />
               <div class="min-w-0 flex-1">
-                <p class="truncate font-medium text-highlighted">{{ c.pushName ?? 'Sem nome' }}</p>
+                <p class="truncate font-medium text-highlighted">
+                  {{ c.pushName ?? t('connections.noName') }}
+                </p>
                 <p class="truncate font-mono text-xs text-muted">
                   {{ formatPhone(c.phone) }} · {{ c.key }}
                 </p>
               </div>
               <div class="hidden text-right text-xs text-muted md:block">
-                <p>Criada {{ formatDateTime(c.createdAt) }}</p>
-                <p>Atualizada {{ formatDateTime(c.updatedAt) }}</p>
+                <p>{{ t('connections.createdAt', { date: formatDateTime(c.createdAt) }) }}</p>
+                <p>{{ t('connections.updatedAt', { date: formatDateTime(c.updatedAt) }) }}</p>
               </div>
               <div class="flex flex-col items-end gap-1">
                 <UBadge
@@ -143,20 +144,22 @@ const summary = computed(() => {
                   v-if="c.reconnect"
                   :text="
                     c.reconnect.nextAttemptAt
-                      ? `Próxima tentativa às ${formatDateTime(c.reconnect.nextAttemptAt)}`
-                      : 'Tentando agora'
+                      ? t('connections.nextAttempt', {
+                          date: formatDateTime(c.reconnect.nextAttemptAt),
+                        })
+                      : t('connections.tryingNow')
                   "
                 >
                   <span class="flex items-center gap-1 text-xs text-info">
                     <UIcon name="i-lucide-refresh-cw" class="size-3" />
-                    reconectando · {{ c.reconnect.attempt }}ª tentativa
+                    {{ t('connections.reconnectingAttempt', { n: c.reconnect.attempt }) }}
                   </span>
                 </UTooltip>
                 <UTooltip
                   v-else-if="c.status === 'open' && !c.active"
-                  text="Marcada como conectada no banco, mas sem socket aberto neste servidor"
+                  :text="t('connections.noSocketHint')"
                 >
-                  <span class="text-xs text-dimmed">sem socket</span>
+                  <span class="text-xs text-dimmed">{{ t('connections.noSocket') }}</span>
                 </UTooltip>
               </div>
               <UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
@@ -169,19 +172,19 @@ const summary = computed(() => {
     <UEmpty
       v-else
       icon="i-lucide-message-circle"
-      title="Nenhuma conexão ainda"
-      description="Crie uma conexão e escaneie o QR code com o WhatsApp do celular."
-      :actions="[{ label: 'Nova conexão', icon: 'i-lucide-plus', onClick: openCreate }]"
+      :title="t('connections.emptyTitle')"
+      :description="t('connections.emptyDescription')"
+      :actions="[{ label: t('connections.new'), icon: 'i-lucide-plus', onClick: openCreate }]"
       class="mt-10"
     />
 
     <UModal
       v-model:open="createOpen"
-      title="Nova conexão"
-      description="O que salvar ao conectar o WhatsApp?"
+      :title="t('connections.new')"
+      :description="t('connections.createQuestion')"
     >
       <template #body>
-        <div class="space-y-3" role="radiogroup" aria-label="Histórico de mensagens">
+        <div class="space-y-3" role="radiogroup" :aria-label="t('connections.historyGroup')">
           <button
             v-for="option in historyOptions"
             :key="String(option.value)"
@@ -210,9 +213,14 @@ const summary = computed(() => {
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton label="Cancelar" color="neutral" variant="ghost" @click="createOpen = false" />
           <UButton
-            label="Conectar"
+            :label="t('common.cancel')"
+            color="neutral"
+            variant="ghost"
+            @click="createOpen = false"
+          />
+          <UButton
+            :label="t('connections.connect')"
             icon="i-lucide-qr-code"
             :loading="create.processing"
             @click="createConnection"

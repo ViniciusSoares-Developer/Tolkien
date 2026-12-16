@@ -25,6 +25,7 @@ import type { VideoSide } from './call_video_recorder.js'
 import WhatsappError from './whatsapp_error.js'
 import { pubsub } from './whatsapp_pubsub.js'
 import { realtime } from './whatsapp_realtime.js'
+import { t } from '#i18n/index'
 
 /**
  * Ligações de voz e vídeo feitas e atendidas pela interface.
@@ -245,7 +246,7 @@ async function displayName(key: string, jids: (string | null | undefined)[], fal
 }
 
 function callNotFound() {
-  return new WhatsappError('Chamada não encontrada ou já encerrada', {
+  return new WhatsappError(t('errors.callNotFoundOrEnded'), {
     status: 404,
     code: 'call_not_found',
   })
@@ -313,7 +314,7 @@ export class WhatsappCalls {
 
   private requireManager(key: string) {
     if (!this.enabled) {
-      throw new WhatsappError('Ligações desligadas (WHATSAPP_CALLS_ENABLED=false)', {
+      throw new WhatsappError(t('errors.callsDisabled'), {
         status: 503,
         code: 'calls_disabled',
       })
@@ -365,7 +366,7 @@ export class WhatsappCalls {
   async place(key: string, peerJid: string, { video = false } = {}) {
     const { manager, socket } = this.requireManager(key)
     if (peerJid.endsWith('@g.us')) {
-      throw WhatsappError.invalid('Ligações em grupo ainda não são suportadas pela interface')
+      throw WhatsappError.invalid(t('errors.groupCallsUnsupported'))
     }
     const peerName = await displayName(key, [peerJid])
     const call = await manager.place(peerJid, { video, fps: CALL_VIDEO_FPS })
@@ -740,7 +741,7 @@ export class WhatsappCalls {
     this.tokens.delete(token)
     const session = entry && entry.expiresAt >= Date.now() ? this.sessions.get(entry.callId) : null
     if (!session) {
-      socket.close(4001, 'token inválido ou chamada encerrada')
+      socket.close(4001, 'invalid token or call ended')
       return
     }
 

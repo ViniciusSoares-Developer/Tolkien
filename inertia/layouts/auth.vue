@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import Logo from '~/components/logo.vue'
 import FlashMessages from '~/components/flash_messages.vue'
+import LocaleSelect from '~/components/locale_select.vue'
+import { t, uiLocale } from '~/i18n'
 </script>
 
 <template>
-  <UApp :toaster="{ position: 'top-center' }">
+  <UApp :toaster="{ position: 'top-center' }" :locale="uiLocale">
     <div class="relative grid min-h-svh lg:grid-cols-2">
-      <div class="absolute top-4 right-4 z-10">
+      <div class="absolute top-4 right-4 z-10 flex items-center gap-1">
+        <LocaleSelect />
         <UColorModeButton />
       </div>
 
@@ -37,10 +40,10 @@ import FlashMessages from '~/components/flash_messages.vue'
         <div class="relative max-w-md text-white">
           <UIcon name="i-lucide-messages-square" class="mb-6 size-10 opacity-90" />
           <p class="text-2xl font-semibold leading-snug">
-            Todas as suas conexões do WhatsApp em um só lugar.
+            {{ t('auth.brandTitle') }}
           </p>
           <p class="mt-3 text-white/75">
-            Conversas, grupos, comunidades e canais sincronizados e salvos com segurança.
+            {{ t('auth.brandDescription') }}
           </p>
         </div>
       </aside>

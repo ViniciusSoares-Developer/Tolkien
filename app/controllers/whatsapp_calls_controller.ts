@@ -7,6 +7,7 @@ import WhatsappError from '#services/whatsapp/whatsapp_error'
 import { realtime } from '#services/whatsapp/whatsapp_realtime'
 import whatsapp from '#services/whatsapp/whatsapp_service'
 import calls from '#services/whatsapp/whatsapp_calls'
+import { t } from '#i18n/index'
 import {
   answerCallValidator,
   callKeyValidator,
@@ -17,7 +18,7 @@ import {
 async function findCallOrFail(key: string, callId: string) {
   const call = await WhatsappCall.query().where('session_key', key).where('call_id', callId).first()
   if (!call) {
-    throw new WhatsappError('Ligação não encontrada', { status: 404, code: 'call_not_found' })
+    throw new WhatsappError(t('errors.callNotFound'), { status: 404, code: 'call_not_found' })
   }
   return call
 }
@@ -81,22 +82,22 @@ export default class WhatsappCallsController {
       track === 'audio' ? call.recordingPath : (call.recordingVideo?.[track]?.path ?? null)
     if (call.recordingStatus !== 'saved' || !relative) {
       throw new WhatsappError(
-        track === 'audio' ? 'Esta ligação não tem gravação salva' : 'Sem vídeo gravado deste lado',
+        track === 'audio' ? t('errors.recordingNotFound') : t('errors.recordingVideoNotFound'),
         { status: 404, code: 'recording_not_found' }
       )
     }
     const path = recordingAbsolutePath(relative)
     await stat(path).catch(() => {
-      throw new WhatsappError('O arquivo da gravação não existe mais', {
+      throw new WhatsappError(t('errors.recordingFileMissing'), {
         status: 404,
         code: 'recording_not_found',
       })
     })
     response.header('Cache-Control', 'private, no-store')
     const names = {
-      audio: `ligacao-${call.callId}.wav`,
-      peer: `ligacao-${call.callId}-contato.mp4`,
-      local: `ligacao-${call.callId}-voce.mp4`,
+      audio: t('calls.fileAudio', { id: call.callId }),
+      peer: t('calls.filePeer', { id: call.callId }),
+      local: t('calls.fileLocal', { id: call.callId }),
     }
     if (request.input('download')) return response.attachment(path, names[track])
     response.header('Content-Type', track === 'audio' ? 'audio/wav' : 'video/mp4')
@@ -133,7 +134,7 @@ export default class WhatsappCallsController {
     const { key } = await request.validateUsing(callKeyValidator, { data: request.qs() })
     const call = await findCallOrFail(key, String(params.callId))
     if (call.recordingStatus === 'recording') {
-      throw WhatsappError.invalid('A ligação ainda está sendo gravada')
+      throw WhatsappError.invalid(t('errors.recordingInProgress'))
     }
     const files = [
       call.recordingPath,

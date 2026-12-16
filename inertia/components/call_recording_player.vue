@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '~/i18n'
 import { reactive, ref } from 'vue'
 
 /**
@@ -73,7 +74,7 @@ function sync(force = false) {
         v-if="!peer || !showing.peer"
         class="absolute inset-0 grid place-items-center text-sm text-white/60"
       >
-        Câmera do contato desligada
+        {{ t('calls.peerCameraOff') }}
       </div>
       <video
         v-if="local"

@@ -1,4 +1,5 @@
 import { Exception } from '@adonisjs/core/exceptions'
+import { t } from '#i18n/index'
 
 /**
  * Erro de regra do WhatsApp com código estável e status HTTP sugerido.
@@ -6,39 +7,42 @@ import { Exception } from '@adonisjs/core/exceptions'
  */
 export default class WhatsappError extends Exception {
   static connectionNotFound(key: string) {
-    return new WhatsappError(`Conexão ${key} não encontrada`, {
+    return new WhatsappError(t('errors.connectionNotFound', { key }), {
       status: 404,
       code: 'connection_not_found',
     })
   }
 
   static connectionNotOpen() {
-    return new WhatsappError('Conexão não está aberta', {
+    return new WhatsappError(t('errors.connectionNotOpen'), {
       status: 409,
       code: 'connection_not_open',
     })
   }
 
   static messageNotFound() {
-    return new WhatsappError('Mensagem não encontrada', { status: 404, code: 'message_not_found' })
+    return new WhatsappError(t('errors.messageNotFound'), {
+      status: 404,
+      code: 'message_not_found',
+    })
   }
 
   static notOnWhatsapp(number: string) {
-    return new WhatsappError(`O número ${number} não está no WhatsApp`, {
+    return new WhatsappError(t('errors.notOnWhatsapp', { number }), {
       status: 404,
       code: 'number_not_on_whatsapp',
     })
   }
 
   static alreadyPaired() {
-    return new WhatsappError('A conexão já está pareada com um aparelho', {
+    return new WhatsappError(t('errors.alreadyPaired'), {
       status: 409,
       code: 'already_paired',
     })
   }
 
   static lockedElsewhere() {
-    return new WhatsappError('A conexão já está aberta em outra instância do servidor', {
+    return new WhatsappError(t('errors.connectionLocked'), {
       status: 409,
       code: 'connection_locked',
     })

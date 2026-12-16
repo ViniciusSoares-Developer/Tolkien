@@ -3,6 +3,7 @@ import { type HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
 import ApiError from '#exceptions/api_error'
 import WhatsappError from '#services/whatsapp/whatsapp_error'
+import { t } from '#i18n/index'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -53,7 +54,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
 
     if (err.code === 'E_VALIDATION_ERROR') {
       return ctx.response.status(422).send({
-        error: { code: 'validation_error', message: 'Dados inválidos', details: err.messages },
+        error: { code: 'validation_error', message: t('errors.validation'), details: err.messages },
       })
     }
 
@@ -62,7 +63,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       return ctx.response.status(500).send({
         error: {
           code: 'internal_error',
-          message: this.debug ? (err.message ?? 'Erro interno') : 'Erro interno',
+          message: this.debug ? (err.message ?? t('errors.internal')) : t('errors.internal'),
         },
       })
     }
@@ -75,7 +76,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       error: {
         code:
           codes[err.code ?? ''] ?? (err.code ? err.code.replace(/^E_/, '').toLowerCase() : 'error'),
-        message: err.message ?? 'Erro',
+        message: err.message ?? t('errors.generic'),
         ...(error instanceof ApiError && err.details !== undefined ? { details: err.details } : {}),
       },
     })

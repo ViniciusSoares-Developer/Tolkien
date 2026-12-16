@@ -9,6 +9,7 @@ export const controllers = {
   ApiConnections: () => import('#controllers/api_connections_controller'),
   ApiDocs: () => import('#controllers/api_docs_controller'),
   ApiMessages: () => import('#controllers/api_messages_controller'),
+  Locale: () => import('#controllers/locale_controller'),
   Logs: () => import('#controllers/logs_controller'),
   Session: () => import('#controllers/session_controller'),
   WhatsappCalls: () => import('#controllers/whatsapp_calls_controller'),

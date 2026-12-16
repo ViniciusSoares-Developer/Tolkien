@@ -1,4 +1,5 @@
 import { Exception } from '@adonisjs/core/exceptions'
+import { t } from '#i18n/index'
 
 /**
  * Erro da API REST. O handler responde como
@@ -14,7 +15,7 @@ export default class ApiError extends Exception {
     super(message, { status, code })
   }
 
-  static notFound(message = 'Recurso não encontrado', code = 'not_found') {
+  static notFound(message = t('errors.notFound'), code = 'not_found') {
     return new ApiError(404, code, message)
   }
 

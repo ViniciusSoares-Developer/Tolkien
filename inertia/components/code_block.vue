@@ -1,6 +1,7 @@
 <script setup lang="ts">
-/** Bloco de código com rótulo e botão de copiar. */
+/** Code block with a label and a copy button. */
 import { ref } from 'vue'
+import { t } from '~/i18n'
 
 const props = withDefaults(defineProps<{ code: string; label?: string }>(), { label: undefined })
 const copied = ref(false)
@@ -26,7 +27,7 @@ async function copy() {
       variant="ghost"
       size="xs"
       class="absolute top-1 right-1 text-neutral-400 hover:text-white"
-      :aria-label="copied ? 'Copiado' : 'Copiar'"
+      :aria-label="copied ? t('common.copied') : t('common.copy')"
       @click="copy"
     />
     <pre

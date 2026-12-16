@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import WhatsappAiSetting from '#models/whatsapp_ai_setting'
 import WhatsappSession from '#models/whatsapp_session'
 import whatsapp from '#services/whatsapp/whatsapp_service'
+import { t } from '#i18n/index'
 import {
   connectionStats,
   getConnection,
@@ -40,7 +41,10 @@ export default class WhatsappController {
       const key = await whatsapp.createConnection({ importHistory })
       return response.redirect().toRoute('whatsapp.show', { key })
     } catch (error) {
-      session.flash('error', `Não foi possível criar a conexão: ${(error as Error).message}`)
+      session.flash(
+        'error',
+        t('flash.connectionCreateFailed', { message: (error as Error).message })
+      )
       return response.redirect().back()
     }
   }
@@ -77,7 +81,7 @@ export default class WhatsappController {
     const input = await request.validateUsing(aiSettingsValidator)
     try {
       await whatsapp.saveAiSettings(params.key as string, input)
-      session.flash('success', 'Provedor de IA salvo.')
+      session.flash('success', t('flash.aiSaved'))
     } catch (error) {
       session.flash('error', (error as Error).message)
     }
@@ -87,7 +91,7 @@ export default class WhatsappController {
   /** Remove o provedor de IA (e desliga a IA nos chats). */
   async deleteAi({ params, response, session }: HttpContext) {
     await whatsapp.deleteAiSettings(params.key as string)
-    session.flash('success', 'Provedor de IA removido. A IA foi desligada em todos os chats.')
+    session.flash('success', t('flash.aiRemoved'))
     return response.redirect().back()
   }
 
@@ -95,9 +99,12 @@ export default class WhatsappController {
   async testAi({ params, response, session }: HttpContext) {
     try {
       const reply = await whatsapp.testAi(params.key as string)
-      session.flash('success', `A IA respondeu: ${reply.slice(0, 200) || '(resposta vazia)'}`)
+      session.flash(
+        'success',
+        t('flash.aiTestReply', { reply: reply.slice(0, 200) || t('flash.aiTestEmpty') })
+      )
     } catch (error) {
-      session.flash('error', `Teste falhou: ${(error as Error).message}`)
+      session.flash('error', t('flash.aiTestFailed', { message: (error as Error).message }))
     }
     return response.redirect().back()
   }
@@ -107,7 +114,7 @@ export default class WhatsappController {
     const settings = await request.validateUsing(updateConnectionValidator)
     try {
       await whatsapp.updateSettings(params.key as string, settings)
-      session.flash('success', 'Configuração salva.')
+      session.flash('success', t('flash.settingsSaved'))
     } catch (error) {
       session.flash('error', (error as Error).message)
     }
@@ -129,30 +136,25 @@ export default class WhatsappController {
       switch (action) {
         case 'reconnect':
           await whatsapp.connect(key)
-          session.flash('success', 'Reconectando…')
+          session.flash('success', t('flash.reconnecting'))
           return response.redirect().back()
         case 'close':
           await whatsapp.disconnect(key)
-          session.flash('success', 'Conexão fechada. Ela volta quando o servidor reiniciar.')
+          session.flash('success', t('flash.connectionClosed'))
           return response.redirect().back()
         case 'logout': {
           const current = await WhatsappSession.findByKey(key)
           const keep = current?.keepDataOnLogout ?? true
           await whatsapp.disconnect(key, { logout: true })
-          session.flash(
-            'success',
-            keep
-              ? 'Aparelho desconectado. O histórico foi mantido.'
-              : 'Aparelho desconectado e dados da conexão apagados.'
-          )
+          session.flash('success', keep ? t('flash.loggedOutKept') : t('flash.loggedOutWiped'))
           return response.redirect().back()
         }
         case 'purge':
           await whatsapp.disconnect(key, { purge: true })
-          session.flash('success', 'Conexão e todos os dados apagados.')
+          session.flash('success', t('flash.connectionDeleted'))
           return response.redirect().toRoute('whatsapp.index')
         default:
-          session.flash('error', 'Ação inválida')
+          session.flash('error', t('flash.invalidAction'))
           return response.redirect().back()
       }
     } catch (error) {

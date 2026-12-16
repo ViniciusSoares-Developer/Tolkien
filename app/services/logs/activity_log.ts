@@ -248,7 +248,7 @@ class ActivityLog {
           level: 'warn',
           category: 'system',
           event: 'logs.dropped',
-          message: `${this.dropped} registros de log descartados (MongoDB indisponível)`,
+          message: `${this.dropped} log records dropped (MongoDB unavailable)`,
         })
         this.dropped = 0
       }

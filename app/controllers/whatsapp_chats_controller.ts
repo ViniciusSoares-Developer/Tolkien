@@ -7,6 +7,7 @@ import calls from '#services/whatsapp/whatsapp_calls'
 import { getChat, getConnection, listMessages } from '#services/whatsapp/whatsapp_queries'
 import { pollValidator, reactionValidator, sendMessageValidator } from '#validators/whatsapp'
 import { updateChatValidator } from '#validators/api'
+import { t } from '#i18n/index'
 
 const PAGE_SIZE = 50
 
@@ -49,7 +50,7 @@ export default class WhatsappChatsController {
     const { aiEnabled } = await request.validateUsing(updateChatValidator)
     try {
       await whatsapp.setChatAi(params.key as string, decodeURIComponent(params.jid), aiEnabled)
-      session.flash('success', aiEnabled ? 'IA ligada neste chat.' : 'IA desligada neste chat.')
+      session.flash('success', aiEnabled ? t('flash.aiChatOn') : t('flash.aiChatOff'))
     } catch (error) {
       session.flash('error', (error as Error).message)
     }
@@ -62,7 +63,7 @@ export default class WhatsappChatsController {
     const { text, quotedId, file, asDocument } = await request.validateUsing(sendMessageValidator)
 
     if (!text && !file) {
-      session.flash('error', 'Escreva uma mensagem ou escolha um arquivo')
+      session.flash('error', t('flash.messageEmpty'))
       return response.redirect().back()
     }
 
@@ -91,7 +92,7 @@ export default class WhatsappChatsController {
         await whatsapp.sendText(key, chatJid, text)
       }
     } catch (error) {
-      session.flash('error', `Falha ao enviar: ${(error as Error).message}`)
+      session.flash('error', t('flash.sendFailed', { message: (error as Error).message }))
     }
     return response.redirect().back()
   }
@@ -127,7 +128,7 @@ export default class WhatsappChatsController {
   async history({ params, response, session }: HttpContext) {
     try {
       await whatsapp.fetchOlderMessages(params.key, decodeURIComponent(params.jid))
-      session.flash('success', 'Pedido enviado ao celular. As mensagens aparecem em instantes.')
+      session.flash('success', t('flash.historyRequested'))
     } catch (error) {
       session.flash('error', (error as Error).message)
     }

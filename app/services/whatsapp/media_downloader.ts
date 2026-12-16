@@ -110,7 +110,7 @@ export async function downloadMessageMedia(
   // Tipo desligado depois que a mídia entrou na fila: não baixa.
   const session = await WhatsappSession.findByKey(row.sessionKey)
   if (row.mediaType && session?.skipMediaTypes?.includes(row.mediaType as never)) {
-    await update({ mediaStatus: 'skipped', mediaError: 'tipo de mídia desativado na conexão' })
+    await update({ mediaStatus: 'skipped', mediaError: 'media type disabled for the connection' })
     return row
   }
 

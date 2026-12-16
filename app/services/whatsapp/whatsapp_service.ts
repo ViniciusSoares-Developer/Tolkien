@@ -42,6 +42,7 @@ import {
   waitForRedis,
 } from './whatsapp_redis.js'
 import { loadStoredMessage, WhatsappStore } from './whatsapp_store.js'
+import { t } from '#i18n/index'
 
 export type { WhatsappStatus } from '#models/whatsapp_session'
 
@@ -177,11 +178,9 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
   async setChatAi(key: string, chatJid: string, enabled: boolean) {
     const chat = await WhatsappChat.findByJid(key, chatJid)
     if (!chat)
-      throw new WhatsappError('Chat não encontrado', { status: 404, code: 'chat_not_found' })
+      throw new WhatsappError(t('errors.chatNotFound'), { status: 404, code: 'chat_not_found' })
     if (enabled && !(await WhatsappAiSetting.findForSession(key))) {
-      throw WhatsappError.invalid(
-        'Configure o provedor de IA da conexão antes de ligar a IA no chat'
-      )
+      throw WhatsappError.invalid(t('errors.aiNotConfiguredForChat'))
     }
     await chat.merge({ aiEnabled: enabled }).save()
     realtime.chatsChanged(key)
@@ -224,7 +223,7 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
     else if (input.transcriptionApiKey) settings.setTranscriptionApiKey(input.transcriptionApiKey)
 
     if (['anthropic', 'openai'].includes(settings.provider) && !settings.apiKey) {
-      throw WhatsappError.invalid('Informe a chave da API do provedor')
+      throw WhatsappError.invalid(t('errors.aiApiKeyRequired'))
     }
     await settings.save()
     return settings
@@ -240,10 +239,10 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
   /** Manda uma mensagem de teste para a IA configurada e devolve a resposta. */
   async testAi(key: string) {
     const settings = await WhatsappAiSetting.findForSession(key)
-    if (!settings) throw WhatsappError.invalid('Configure o provedor de IA primeiro')
+    if (!settings) throw WhatsappError.invalid(t('errors.aiNotConfigured'))
     try {
       return await generateAiReply(settings, [
-        { role: 'user', content: 'Olá! Responda só "ok" para testar a conexão.' },
+        { role: 'user', content: 'Hi! Reply only "ok" to test the connection.' },
       ])
     } catch (error) {
       if (error instanceof AiError) throw WhatsappError.invalid(error.message)
@@ -831,7 +830,7 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
       .select('chat_jid', 'message_id', 'from_me', 'sender_jid', 'sent_at')
       .first()
     if (!oldest?.sentAt) {
-      throw WhatsappError.invalid('Nenhuma mensagem salva neste chat para usar como referência')
+      throw WhatsappError.invalid(t('errors.noReferenceMessage'))
     }
 
     return socket.fetchMessageHistory(
@@ -887,7 +886,7 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
       },
       { quotedId }
     )
-    if (!parent) throw WhatsappError.invalid('O WhatsApp não aceitou o álbum')
+    if (!parent) throw WhatsappError.invalid(t('errors.albumRejected'))
 
     const association = { type: 'MEDIA_ALBUM' as const, parent: parent.key }
     for (const item of items) {
@@ -984,10 +983,10 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
       const onClose = (k: string, reason: number | undefined) =>
         k === key &&
         reason === DisconnectReason.loggedOut &&
-        (cleanup(), reject(WhatsappError.invalid('A conexão foi encerrada antes do QR code')))
+        (cleanup(), reject(WhatsappError.invalid(t('errors.closedBeforeQr'))))
       const timer = setTimeout(() => {
         cleanup()
-        reject(WhatsappError.timeout('O WhatsApp não respondeu a tempo. Tente de novo.'))
+        reject(WhatsappError.timeout(t('errors.whatsappTimeout')))
       }, timeoutMs)
 
       this.on('qr', onQr)
@@ -1003,7 +1002,7 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
   async requestPairingCode(key: string, phone: string) {
     const digits = phone.replace(/\D/g, '')
     if (digits.length < 8 || digits.length > 15) {
-      throw WhatsappError.invalid('Informe o número com DDI, só dígitos (ex.: 5511999998888)')
+      throw WhatsappError.invalid(t('errors.invalidPhone'))
     }
     if (!this.sockets.has(key)) await this.connect(key)
     if (this.sockets.get(key)?.authState.creds.registered) throw WhatsappError.alreadyPaired()

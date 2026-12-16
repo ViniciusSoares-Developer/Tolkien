@@ -1,70 +1,19 @@
 /**
- * Conteúdo da documentação da API REST (página /api-docs).
+ * Conteúdo da documentação da API em português do Brasil.
  * Os exemplos de cURL e JavaScript são gerados a partir de `example`.
  */
-
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-
-export type Field = {
-  name: string
-  type: string
-  required?: boolean
-  description: string
-}
-
-export type Example = {
-  /** Corpo JSON */
-  body?: Record<string, unknown>
-  /** Campos multipart/form-data (valor começando com @ é arquivo) */
-  form?: Record<string, string>
-  /** Query string, sem o "?" */
-  query?: string
-  /** Substitui os parâmetros do caminho */
-  params?: Record<string, string>
-}
-
-export type ResponseExample = {
-  status: number
-  body?: unknown
-  /** Quando a resposta não é JSON (ex.: imagem) */
-  note?: string
-}
-
-export type MessageVariant = {
-  type: string
-  title: string
-  description: string
-  fields: Field[]
-  example: Example
-}
-
-export type Endpoint = {
-  id: string
-  method: HttpMethod
-  path: string
-  title: string
-  description: string
-  pathParams?: Field[]
-  query?: Field[]
-  body?: Field[]
-  example: Example
-  response: ResponseExample
-  notes?: string[]
-  variants?: MessageVariant[]
-}
-
-export type Section = {
-  id: string
-  title: string
-  description: string
-  icon: string
-  endpoints: Endpoint[]
-}
-
-export const EXAMPLE_KEY = '0194c3a2-7b1e-7c40-9a51-3f2d8e6b1a20'
-const KEY = EXAMPLE_KEY
-const JID = '5511988887777@s.whatsapp.net'
-const GROUP = '120363025246125486@g.us'
+import {
+  CALL_SOCKET_PATH,
+  EXAMPLE_CALL_ID as CALL_ID,
+  EXAMPLE_GROUP as GROUP,
+  EXAMPLE_JID as JID,
+  EXAMPLE_KEY as KEY,
+  type ApiDocsContent,
+  type Field,
+  type MessageVariant,
+  type Section,
+  type SocketControl,
+} from './types'
 
 const keyParam: Field = {
   name: 'key',
@@ -111,7 +60,6 @@ const sentMessage = (type: string, chatJid = JID) => ({
   },
 })
 
-const CALL_ID = 'A1B2C3D4E5F60718293A4B5C6D7E8F90'
 const callIdParam: Field = {
   name: 'callId',
   type: 'string',
@@ -708,7 +656,7 @@ const messageVariants: MessageVariant[] = [
 
 /* --------------------------------- Seções --------------------------------- */
 
-export const sections: Section[] = [
+const sections: Section[] = [
   {
     id: 'connections',
     title: 'Conexões',
@@ -1689,9 +1637,7 @@ export const sections: Section[] = [
 
 /* ----------------------- WebSocket das ligações ----------------------- */
 
-export const CALL_SOCKET_PATH = '/calls/ws'
-
-export const callSocketControl: { direction: string; message: string; description: string }[] = [
+const callSocketControl: SocketControl[] = [
   {
     direction: 'cliente → servidor',
     message: '{ "type": "mute", "muted": true }',
@@ -1750,13 +1696,13 @@ export const callSocketControl: { direction: string; message: string; descriptio
   },
 ]
 
-export const callSocketCloseCodes: { code: number; description: string }[] = [
+const callSocketCloseCodes: { code: number; description: string }[] = [
   { code: 1000, description: 'Chamada encerrada.' },
   { code: 4000, description: 'Outro cliente abriu o WebSocket desta chamada e assumiu.' },
   { code: 4001, description: 'Token inválido, vencido, já usado, ou a chamada já acabou.' },
 ]
 
-export function callSocketNodeExample(baseUrl: string) {
+function callSocketNodeExample(baseUrl: string) {
   return [
     `import WebSocket from 'ws'`,
     ``,
@@ -1799,7 +1745,7 @@ export function callSocketNodeExample(baseUrl: string) {
   ].join('\n')
 }
 
-export function callSocketAuthExample(baseUrl: string) {
+function callSocketAuthExample(baseUrl: string) {
   const ws = baseUrl.replace(/^http/, 'ws')
   return [
     `# Com o token das rotas de ligação (funciona até no navegador)`,
@@ -1813,7 +1759,7 @@ export function callSocketAuthExample(baseUrl: string) {
 
 /* --------------------------------- Erros ---------------------------------- */
 
-export const errorCodes: { code: string; status: number; description: string }[] = [
+const errorCodes: { code: string; status: number; description: string }[] = [
   { code: 'unauthorized', status: 401, description: 'Chave da API ausente ou inválida.' },
   { code: 'api_disabled', status: 503, description: 'API_KEY não está definida no servidor.' },
   { code: 'validation_error', status: 422, description: 'Campos inválidos; veja `details`.' },
@@ -1867,88 +1813,9 @@ export const errorCodes: { code: string; status: number; description: string }[]
   { code: 'internal_error', status: 500, description: 'Erro inesperado no servidor.' },
 ]
 
-/* ---------------------------- Geração de código ---------------------------- */
+/* ------------------------- Tempo real (Redis Pub/Sub) ------------------------ */
 
-const fillPath = (path: string, params: Record<string, string> = {}) =>
-  path
-    .replace('{key}', params.key ?? KEY)
-    .replace('{jid}', encodeURIComponent(params.jid ?? JID))
-    .replace('{id}', params.id ?? '')
-    .replace('{callId}', params.callId ?? CALL_ID)
-
-export function exampleUrl(baseUrl: string, endpoint: Endpoint, example: Example) {
-  const query = example.query ? `?${example.query}` : ''
-  return `${baseUrl}${fillPath(endpoint.path, example.params)}${query}`
-}
-
-export function curlExample(baseUrl: string, endpoint: Endpoint, example: Example) {
-  const lines = [`curl -X ${endpoint.method} "${exampleUrl(baseUrl, endpoint, example)}"`]
-  lines.push(`  -H "Authorization: Bearer $API_KEY"`)
-  if (example.form) {
-    for (const [name, value] of Object.entries(example.form)) {
-      lines.push(`  -F "${name}=${value}"`)
-    }
-  } else if (example.body) {
-    lines.push(`  -H "Content-Type: application/json"`)
-    const json = JSON.stringify(example.body, null, 2).replaceAll("'", "'\\''")
-    lines.push(`  -d '${json}'`)
-  }
-  return lines.join(' \\\n')
-}
-
-export function fetchExample(baseUrl: string, endpoint: Endpoint, example: Example) {
-  const url = exampleUrl(baseUrl, endpoint, example)
-  const indent = (text: string) => text.replaceAll('\n', '\n  ')
-
-  if (example.form) {
-    const appends = Object.entries(example.form)
-      .map(([name, value]) =>
-        value.startsWith('@')
-          ? `form.append('${name}', arquivo) // File/Blob, ex.: input.files[0]`
-          : `form.append('${name}', ${JSON.stringify(value)})`
-      )
-      .join('\n')
-    return `const form = new FormData()
-${appends}
-
-const response = await fetch('${url}', {
-  method: '${endpoint.method}',
-  headers: { Authorization: \`Bearer \${API_KEY}\` },
-  body: form,
-})
-const data = await response.json()`
-  }
-
-  const headers = example.body
-    ? `{
-    Authorization: \`Bearer \${API_KEY}\`,
-    'Content-Type': 'application/json',
-  }`
-    : '{ Authorization: `Bearer ${API_KEY}` }'
-  const body = example.body
-    ? `\n  body: JSON.stringify(${indent(JSON.stringify(example.body, null, 2))}),`
-    : ''
-  const parse =
-    endpoint.response.status === 204
-      ? '// 204: sem corpo'
-      : endpoint.response.body === undefined
-        ? 'const blob = await response.blob()'
-        : 'const data = await response.json()'
-
-  return `const response = await fetch('${url}', {
-  method: '${endpoint.method}',
-  headers: ${headers},${body}
-})
-${parse}`
-}
-
-/* -------------------------------------------------------------------------- */
-/* Tempo real (Redis Pub/Sub)                                                 */
-/* -------------------------------------------------------------------------- */
-
-export type PubSubEvent = { event: string; description: string; data: string }
-
-export const pubsubEvents: { group: string; events: PubSubEvent[] }[] = [
+const pubsubEvents: ApiDocsContent['pubsubEvents'] = [
   {
     group: 'Conexão',
     events: [
@@ -2105,7 +1972,7 @@ export const pubsubEvents: { group: string; events: PubSubEvent[] }[] = [
   },
 ]
 
-export const pubsubEnvelopeExample = JSON.stringify(
+const pubsubEnvelopeExample = JSON.stringify(
   {
     id: '0194c3b0-12aa-7f00-8c3e-5b6a7d8e9f01',
     event: 'messages.upsert',
@@ -2136,7 +2003,7 @@ export const pubsubEnvelopeExample = JSON.stringify(
   2
 )
 
-export function pubsubCliExample(prefix: string) {
+function pubsubCliExample(prefix: string) {
   return [
     `# Tudo, de todas as conexões`,
     `redis-cli SUBSCRIBE ${prefix}:events`,
@@ -2149,7 +2016,7 @@ export function pubsubCliExample(prefix: string) {
   ].join('\n')
 }
 
-export function pubsubNodeExample(prefix: string) {
+function pubsubNodeExample(prefix: string) {
   return [
     `import Redis from 'ioredis'`,
     ``,
@@ -2170,3 +2037,18 @@ export function pubsubNodeExample(prefix: string) {
     `})`,
   ].join('\n')
 }
+
+const content: ApiDocsContent = {
+  sections,
+  errorCodes,
+  callSocketControl,
+  callSocketCloseCodes,
+  callSocketNodeExample,
+  callSocketAuthExample,
+  pubsubEvents,
+  pubsubEnvelopeExample,
+  pubsubCliExample,
+  pubsubNodeExample,
+}
+
+export default content

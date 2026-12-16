@@ -2,6 +2,7 @@ import { extname } from 'node:path'
 import type { MultipartFile } from '@adonisjs/core/bodyparser'
 import type { AnyMessageContent, InteractiveHeader, NativeFlowButton, WAMediaUpload } from 'baileys'
 import WhatsappError from './whatsapp_error.js'
+import { t } from '#i18n/index'
 
 /**
  * Monta o conteúdo do Baileys a partir do payload da API (já validado).
@@ -71,7 +72,7 @@ export function resolveMedia({ media, file, mimetype }: MediaInput): ResolvedMed
     const match = media.base64.match(/^data:([^;,]+)(?:;[^,]*)?,(.*)$/s)
     const data = match ? match[2] : media.base64
     const buffer = Buffer.from(data, 'base64')
-    if (!buffer.length) throw WhatsappError.invalid('`media.base64` está vazio ou inválido')
+    if (!buffer.length) throw WhatsappError.invalid(t('errors.base64Empty'))
     return {
       upload: buffer,
       mimetype: media.mimetype ?? mimetype ?? match?.[1] ?? guessMime(media.fileName),
@@ -88,7 +89,7 @@ export function resolveMedia({ media, file, mimetype }: MediaInput): ResolvedMed
     }
   }
 
-  throw WhatsappError.invalid('Envie a mídia em `media.url`, `media.base64` ou no campo `file`')
+  throw WhatsappError.invalid(t('errors.mediaSourceMissing'))
 }
 
 /** vCard 3.0 de um contato. */
@@ -142,7 +143,7 @@ export function buildHeader(header?: HeaderInput): InteractiveHeader | undefined
   if (!header) return undefined
   const medias = (['image', 'video', 'document'] as const).filter((k) => header[k])
   if (medias.length > 1) {
-    throw WhatsappError.invalid('O cabeçalho aceita só uma mídia: image, video ou document')
+    throw WhatsappError.invalid(t('errors.headerSingleMedia'))
   }
   const kind = medias[0]
   if (!kind) return header.title ? { title: header.title } : undefined
@@ -167,17 +168,15 @@ export function buildActionButtons(
 ): NativeFlowButton[] {
   const replies = buttons.filter((b) => b.type === 'reply').length
   if (replies && replies !== buttons.length) {
-    throw WhatsappError.invalid(
-      `Em ${where}, não misture botões "reply" com "url"/"call"/"copy": o WhatsApp não exibe a mensagem`
-    )
+    throw WhatsappError.invalid(t('errors.buttonsMixed', { where }))
   }
   if (!replies && buttons.length > 3) {
-    throw WhatsappError.invalid(`Em ${where}, use no máximo 3 botões de ação (url, call, copy)`)
+    throw WhatsappError.invalid(t('errors.buttonsTooMany', { where }))
   }
 
   return buttons.map((b, index) => {
     const missing = (field: string) =>
-      WhatsappError.invalid(`${where}[${index}]: o botão "${b.type}" precisa de "${field}"`)
+      WhatsappError.invalid(t('errors.buttonFieldMissing', { where, index, type: b.type, field }))
     switch (b.type) {
       case 'reply':
         if (!b.id) throw missing('id')
@@ -198,7 +197,7 @@ export function buildActionButtons(
 const parseDate = (value: string, field: string) => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) {
-    throw WhatsappError.invalid(`"${field}" não é uma data válida (use ISO 8601)`)
+    throw WhatsappError.invalid(t('errors.invalidDate', { field }))
   }
   return date
 }
@@ -359,9 +358,9 @@ export const builders = {
     }
   ): AnyMessageContent {
     const rows = p.sections.flatMap((section) => section.rows)
-    if (rows.length > 10) throw WhatsappError.invalid('A lista aceita no máximo 10 itens no total')
+    if (rows.length > 10) throw WhatsappError.invalid(t('errors.listTooManyRows'))
     if (new Set(rows.map((r) => r.id)).size !== rows.length) {
-      throw WhatsappError.invalid('Os itens da lista precisam ter "id" diferentes')
+      throw WhatsappError.invalid(t('errors.listDuplicateIds'))
     }
     return {
       list: {
@@ -425,7 +424,7 @@ export const builders = {
     const startDate = parseDate(p.startDate, 'startDate')
     const endDate = p.endDate ? parseDate(p.endDate, 'endDate') : undefined
     if (endDate && endDate <= startDate) {
-      throw WhatsappError.invalid('"endDate" precisa ser depois de "startDate"')
+      throw WhatsappError.invalid(t('errors.endBeforeStart'))
     }
     return {
       event: {

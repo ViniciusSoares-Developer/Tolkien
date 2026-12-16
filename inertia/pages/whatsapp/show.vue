@@ -21,16 +21,17 @@ import {
 } from '~/lib/calls/store'
 import { videoSupported } from '~/lib/calls/media'
 import {
-  CALL_STATUS,
   CHAT_TYPE_ICONS,
-  CHAT_TYPES,
-  MEDIA_LABELS,
-  MESSAGE_TYPE_LABELS,
+  callStatusLabel,
+  chatTypeLabel,
   connectionStatus,
+  mediaLabel,
+  messageTypeLabel,
   formatDateTime,
   formatPhone,
   formatRelative,
 } from '~/lib/whatsapp'
+import { t } from '~/i18n'
 
 defineOptions({ layout: AppLayout })
 
@@ -172,36 +173,25 @@ useRealtime(channels.session(props.connection.key), async (event) => {
 
 const busy = ref(false)
 const confirming = ref<Action | null>(null)
-const confirmations: Partial<
-  Record<Action | 'logoutWipe', { title: string; description: string; label: string }>
-> = {
-  logout: {
-    title: 'Desconectar o aparelho?',
-    description: 'O histórico continua salvo, mas será preciso escanear o QR code de novo.',
-    label: 'Deslogar',
-  },
-  logoutWipe: {
-    title: 'Desconectar o aparelho e apagar os dados?',
-    description:
-      '“Manter dados ao deslogar” está desligada: mensagens, contatos, grupos e mídias desta conexão serão apagados. Isso não pode ser desfeito.',
-    label: 'Deslogar e apagar',
-  },
-  purge: {
-    title: 'Excluir a conexão e todos os dados?',
-    description:
-      'Mensagens, contatos, grupos e mídias desta conexão serão apagados. Isso não pode ser desfeito.',
-    label: 'Excluir tudo',
-  },
-}
+type ConfirmedAction = 'logout' | 'logoutWipe' | 'purge'
+const needsConfirmation = (action: Action): action is 'logout' | 'purge' =>
+  action === 'logout' || action === 'purge'
+const confirmation = (action: ConfirmedAction) => ({
+  title: t(`connection.confirm.${action}.title`),
+  description: t(`connection.confirm.${action}.description`),
+  label: t(`connection.confirm.${action}.label`),
+})
 const pending = computed(() => {
   if (confirming.value === 'logout' && !props.connection.keepDataOnLogout) {
-    return confirmations.logoutWipe
+    return confirmation('logoutWipe')
   }
-  return confirming.value ? confirmations[confirming.value] : undefined
+  return confirming.value && needsConfirmation(confirming.value)
+    ? confirmation(confirming.value)
+    : undefined
 })
 
 function act(action: Action, confirmed = false) {
-  if (confirmations[action] && !confirmed) {
+  if (needsConfirmation(action) && !confirmed) {
     confirming.value = action
     return
   }
@@ -222,9 +212,15 @@ const menu = computed<DropdownMenuItem[][]>(() => [
   [
     ...(props.connection.status === 'logged_out'
       ? []
-      : [{ label: 'Deslogar aparelho', icon: 'i-lucide-log-out', onSelect: () => act('logout') }]),
+      : [
+          {
+            label: t('connection.logoutDevice'),
+            icon: 'i-lucide-log-out',
+            onSelect: () => act('logout'),
+          },
+        ]),
     {
-      label: 'Excluir tudo',
+      label: t('connection.confirm.purge.label'),
       icon: 'i-lucide-trash-2',
       color: 'error',
       onSelect: () => act('purge'),
@@ -241,51 +237,26 @@ type Setting =
   | 'recordCalls'
   | 'analyzeCallRecordings'
 
-const settingItems: { key: Setting; label: string; description: string }[] = [
-  {
-    key: 'importHistory',
-    label: 'Coletar histórico antigo',
-    description:
-      'Ao parear, importa as mensagens antigas que estão no celular. Desligada, só as mensagens a partir da conexão são salvas (chats e contatos continuam sendo importados). Vale para o próximo pareamento.',
-  },
-  {
-    key: 'keepDeletedMessages',
-    label: 'Manter mensagem deletada',
-    description:
-      'Quando alguém apaga uma mensagem para todos, o texto e a mídia continuam salvos (marcados como apagados). Desligada, fica só o aviso “Mensagem apagada”.',
-  },
-  {
-    key: 'keepDataOnLogout',
-    label: 'Manter dados ao deslogar',
-    description:
-      'Ao deslogar (por aqui, pela API ou pelo celular), contatos, chats, mensagens e mídias continuam salvos. Desligada, tudo é apagado e só a conexão fica.',
-  },
-]
-
-const callSettingItems: { key: Setting; label: string; description: string }[] = [
-  {
-    key: 'recordCalls',
-    label: 'Gravar ligações',
-    description:
-      'Grava as ligações feitas ou atendidas por esta tela e salva em disco no servidor: o áudio (você num canal, o contato no outro) e, nas ligações de vídeo, a imagem de cada lado. Ligações atendidas no celular não são gravadas.',
-  },
-  {
-    key: 'analyzeCallRecordings',
-    label: 'Analisar gravações com IA',
-    description:
-      'Quando uma gravação é salva, a IA transcreve o áudio e escreve um resumo com assuntos, tom, pedidos e próximos passos. Usa o provedor de IA da conexão e a transcrição configurada nele.',
-  },
-]
+const settingItem = (setting: Setting) => ({
+  key: setting,
+  label: t(`connection.settings.${setting}.label`),
+  description: t(`connection.settings.${setting}.description`),
+})
+const settingItems = computed(() =>
+  (['importHistory', 'keepDeletedMessages', 'keepDataOnLogout'] as const).map(settingItem)
+)
+const callSettingItems = computed(() =>
+  (['recordCalls', 'analyzeCallRecordings'] as const).map(settingItem)
+)
 
 const savingSetting = ref<Setting | 'skipMediaTypes' | null>(null)
 
-const MEDIA_KIND_ITEMS = [
-  { label: 'Imagens', value: 'image' },
-  { label: 'Vídeos', value: 'video' },
-  { label: 'Áudios', value: 'audio' },
-  { label: 'Documentos', value: 'document' },
-  { label: 'Figurinhas', value: 'sticker' },
-]
+const MEDIA_KIND_ITEMS = computed(() =>
+  (['image', 'video', 'audio', 'document', 'sticker'] as const).map((value) => ({
+    label: t(`connection.mediaKinds.${value}`),
+    value: value as string,
+  }))
+)
 
 function saveSkipMedia(skipMediaTypes: string[]) {
   router.put(
@@ -315,26 +286,15 @@ function toggleSetting(setting: Setting, value: boolean) {
 
 /* ------------------------------------ IA ------------------------------------ */
 
-const AI_PROVIDERS: { label: string; value: AiProvider; description: string }[] = [
-  { label: 'Claude (Anthropic)', value: 'anthropic', description: 'API da Anthropic.' },
-  { label: 'ChatGPT (OpenAI)', value: 'openai', description: 'API da OpenAI.' },
-  {
-    label: 'Outra API compatível',
-    value: 'compatible',
-    description: 'Qualquer API no formato da OpenAI (OpenRouter, Groq, DeepSeek…).',
-  },
-  {
-    label: 'IA local',
-    value: 'local',
-    description: 'Servidor na sua rede no formato da OpenAI (Ollama, LM Studio, vLLM…).',
-  },
-]
-const MODEL_HINTS: Record<AiProvider, string> = {
-  anthropic: 'claude-opus-5-5',
-  openai: 'Nome do modelo na OpenAI',
-  compatible: 'Nome do modelo no provedor',
-  local: 'ex.: llama3.1 (Ollama)',
-}
+const AI_PROVIDERS = computed(() =>
+  (['anthropic', 'openai', 'compatible', 'local'] as const).map((value) => ({
+    label: t(`connection.ai.providers.${value}.label`),
+    value,
+    description: t(`connection.ai.providers.${value}.description`),
+  }))
+)
+const modelHint = (provider: AiProvider) =>
+  provider === 'anthropic' ? 'claude-opus-5-5' : t(`connection.ai.modelHints.${provider}`)
 
 const aiOpen = ref(false)
 const aiForm = useForm({
@@ -353,7 +313,8 @@ const aiForm = useForm({
   callAnalysisPrompt: props.ai?.callAnalysisPrompt ?? '',
 })
 const needsKey = computed(() => ['anthropic', 'openai'].includes(aiForm.provider))
-const providerLabel = (value: string) => AI_PROVIDERS.find((p) => p.value === value)?.label ?? value
+const providerLabel = (value: string) =>
+  AI_PROVIDERS.value.find((p) => p.value === value)?.label ?? value
 
 watch(
   () => aiForm.provider,
@@ -427,27 +388,27 @@ function highlight(snippet: string) {
 /* ---------------------------- Abas e filtros ------------------------------ */
 
 const tabs = computed<TabsItem[]>(() => [
-  { label: 'Chats', value: 'chats', icon: 'i-lucide-messages-square' },
+  { label: t('connection.tabs.chats'), value: 'chats', icon: 'i-lucide-messages-square' },
   {
-    label: 'Chamadas',
+    label: t('connection.tabs.calls'),
     value: 'calls',
     icon: 'i-lucide-phone',
     badge: props.stats.calls || undefined,
   },
   {
-    label: 'Etiquetas',
+    label: t('connection.tabs.labels'),
     value: 'labels',
     icon: 'i-lucide-tag',
     badge: props.stats.labels || undefined,
   },
   {
-    label: 'Bloqueados',
+    label: t('connection.tabs.blocked'),
     value: 'blocked',
     icon: 'i-lucide-ban',
     badge: props.stats.blocked || undefined,
   },
   {
-    label: 'Pedidos de entrada',
+    label: t('connection.tabs.requests'),
     value: 'requests',
     icon: 'i-lucide-user-plus',
     badge: props.stats.requests || undefined,
@@ -460,14 +421,12 @@ const activeTab = computed({
     router.get(urlFor('whatsapp.show', { key: key.value }), { tab }, { preserveScroll: true }),
 })
 
-const typeFilters = [
-  { label: 'Todos', value: 'all' },
-  { label: 'Conversas', value: 'individual' },
-  { label: 'Grupos', value: 'group' },
-  { label: 'Comunidades', value: 'community' },
-  { label: 'Canais', value: 'newsletter' },
-  { label: 'Status', value: 'status' },
-]
+const typeFilters = computed(() =>
+  (['all', 'individual', 'group', 'community', 'newsletter', 'status'] as const).map((value) => ({
+    label: t(`connection.filters.${value}`),
+    value,
+  }))
+)
 
 const search = ref(props.filters.q)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -492,27 +451,46 @@ watch(search, (q) => {
 const filtered = computed(() => Boolean(props.filters.q) || props.filters.type !== 'all')
 
 const statCards = computed(() => [
-  { label: 'Conversas', value: props.stats.individual, icon: 'i-lucide-user' },
-  { label: 'Grupos', value: props.stats.group, icon: 'i-lucide-users' },
-  { label: 'Comunidades', value: props.stats.community, icon: 'i-lucide-network' },
-  { label: 'Canais', value: props.stats.newsletter, icon: 'i-lucide-megaphone' },
-  { label: 'Contatos', value: props.stats.contacts, icon: 'i-lucide-contact' },
-  { label: 'Mensagens', value: props.stats.messages, icon: 'i-lucide-message-square-text' },
-  { label: 'Mídias na fila', value: props.stats.pendingMedia, icon: 'i-lucide-download' },
+  {
+    label: t('connection.filters.individual'),
+    value: props.stats.individual,
+    icon: 'i-lucide-user',
+  },
+  { label: t('connection.filters.group'), value: props.stats.group, icon: 'i-lucide-users' },
+  {
+    label: t('connection.filters.community'),
+    value: props.stats.community,
+    icon: 'i-lucide-network',
+  },
+  {
+    label: t('connection.filters.newsletter'),
+    value: props.stats.newsletter,
+    icon: 'i-lucide-megaphone',
+  },
+  { label: t('connection.stats.contacts'), value: props.stats.contacts, icon: 'i-lucide-contact' },
+  {
+    label: t('connection.stats.messages'),
+    value: props.stats.messages,
+    icon: 'i-lucide-message-square-text',
+  },
+  {
+    label: t('connection.stats.pendingMedia'),
+    value: props.stats.pendingMedia,
+    icon: 'i-lucide-download',
+  },
 ])
 
-const qrSteps = [
-  'Abra o WhatsApp no celular.',
-  'Toque em Mais opções (ou Configurações) e depois em Dispositivos conectados.',
-  'Toque em Conectar um dispositivo e aponte a câmera para este código.',
-]
+const qrSteps = computed(() => [
+  t('connection.qr.step1'),
+  t('connection.qr.step2'),
+  t('connection.qr.step3'),
+])
 
 function preview(chat: (typeof props.chats)[number]) {
   const m = chat.lastMessage
   if (!m) return ''
-  const body =
-    m.text || (m.mediaType ? MEDIA_LABELS[m.mediaType] : MESSAGE_TYPE_LABELS[m.type]) || ''
-  return (m.fromMe ? 'Você: ' : '') + body
+  const body = m.text || (m.mediaType ? mediaLabel(m.mediaType) : messageTypeLabel(m.type)) || ''
+  return m.fromMe ? t('connection.youPrefix', { text: body }) : body
 }
 
 const missedCall = (callStatus: string) => ['timeout', 'reject'].includes(callStatus)
@@ -544,21 +522,27 @@ function formatCallDuration(seconds: number) {
 
 function callBack(c: CallRow, video: boolean) {
   placeCall(props.connection.key, { jid: c.peerJid, name: c.from }, { video }).catch(
-    (error: Error) => toast.add({ title: 'Ligação', description: error.message, color: 'error' })
+    (error: Error) =>
+      toast.add({ title: t('connection.calls.call'), description: error.message, color: 'error' })
   )
 }
 
 /* ------------------------- Gravações das ligações ------------------------- */
 
-const ANALYSIS_STATUS: Record<
-  string,
-  { label: string; color: 'neutral' | 'info' | 'success' | 'error' }
-> = {
-  pending: { label: 'Análise na fila', color: 'neutral' },
-  processing: { label: 'Analisando…', color: 'info' },
-  done: { label: 'Analisada', color: 'success' },
-  failed: { label: 'Análise falhou', color: 'error' },
-}
+const ANALYSIS_COLORS = {
+  pending: 'neutral',
+  processing: 'info',
+  done: 'success',
+  failed: 'error',
+} as const
+type AnalysisStatus = keyof typeof ANALYSIS_COLORS
+const analysisStatus = (value: string) =>
+  value in ANALYSIS_COLORS
+    ? {
+        label: t(`connection.analysis.status.${value as AnalysisStatus}`),
+        color: ANALYSIS_COLORS[value as AnalysisStatus],
+      }
+    : undefined
 
 const recordingOf = ref<CallRow | null>(null)
 const recordingDetails = ref<CallAnalysis | null>(null)
@@ -590,9 +574,9 @@ const downloadItems = computed<DropdownMenuItem[]>(() => {
     external: true,
   })
   return [
-    item('Áudio (WAV)', 'audio', c.recordingSize),
-    ...(video.peer ? [item('Vídeo do contato (MP4)', 'peer', video.peer.size)] : []),
-    ...(video.local ? [item('Seu vídeo (MP4)', 'local', video.local.size)] : []),
+    item(t('connection.recording.audioFile'), 'audio', c.recordingSize),
+    ...(video.peer ? [item(t('connection.recording.peerFile'), 'peer', video.peer.size)] : []),
+    ...(video.local ? [item(t('connection.recording.localFile'), 'local', video.local.size)] : []),
   ]
 })
 
@@ -600,7 +584,11 @@ async function loadRecording(c: CallRow) {
   try {
     recordingDetails.value = await fetchCallAnalysis(key.value, c.id)
   } catch (error) {
-    toast.add({ title: 'Gravação', description: (error as Error).message, color: 'error' })
+    toast.add({
+      title: t('connection.recording.title'),
+      description: (error as Error).message,
+      color: 'error',
+    })
   }
 }
 
@@ -618,9 +606,16 @@ async function analyzeRecording() {
   try {
     await requestAnalysis(key.value, c.id)
     await loadRecording(c)
-    toast.add({ title: 'Análise na fila', description: 'A transcrição pode levar alguns minutos.' })
+    toast.add({
+      title: t('connection.analysis.status.pending'),
+      description: t('connection.analysis.queuedHint'),
+    })
   } catch (error) {
-    toast.add({ title: 'Análise', description: (error as Error).message, color: 'error' })
+    toast.add({
+      title: t('connection.analysis.title'),
+      description: (error as Error).message,
+      color: 'error',
+    })
   } finally {
     recordingBusy.value = false
   }
@@ -635,7 +630,11 @@ async function removeRecording() {
     recordingOf.value = null
     router.reload({ only: ['calls'] })
   } catch (error) {
-    toast.add({ title: 'Gravação', description: (error as Error).message, color: 'error' })
+    toast.add({
+      title: t('connection.recording.title'),
+      description: (error as Error).message,
+      color: 'error',
+    })
   } finally {
     recordingBusy.value = false
   }
@@ -656,22 +655,27 @@ watch(
   }
 )
 
-const JOIN_METHODS: Record<string, string> = {
-  invite_link: 'Link de convite',
-  linked_group_join: 'Pela comunidade',
-  non_admin_add: 'Adicionado por membro',
-}
-const JOIN_STATUS: Record<string, { label: string; color: 'warning' | 'neutral' | 'error' }> = {
-  created: { label: 'Pendente', color: 'warning' },
-  revoked: { label: 'Cancelado', color: 'neutral' },
-  rejected: { label: 'Recusado', color: 'error' },
-}
+const JOIN_METHODS = ['invite_link', 'linked_group_join', 'non_admin_add'] as const
+type JoinMethod = (typeof JOIN_METHODS)[number]
+const joinMethod = (method: string | null) =>
+  JOIN_METHODS.includes(method as JoinMethod)
+    ? t(`connection.requests.methods.${method as JoinMethod}`)
+    : '—'
+const JOIN_COLORS = { created: 'warning', revoked: 'neutral', rejected: 'error' } as const
+type JoinStatus = keyof typeof JOIN_COLORS
+const joinStatus = (value: string) =>
+  value in JOIN_COLORS
+    ? {
+        label: t(`connection.requests.status.${value as JoinStatus}`),
+        color: JOIN_COLORS[value as JoinStatus],
+      }
+    : undefined
 
 const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 65% 48%)`
 </script>
 
 <template>
-  <AppPage :title="connection.pushName ?? 'Conexão'">
+  <AppPage :title="connection.pushName ?? t('connection.title')">
     <template #leading>
       <UButton
         :to="urlFor('whatsapp.index')"
@@ -679,7 +683,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         color="neutral"
         variant="ghost"
         size="sm"
-        aria-label="Voltar"
+        :aria-label="t('common.back')"
       />
     </template>
 
@@ -687,14 +691,16 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
       <UBadge :color="status.color" :icon="status.icon" variant="subtle" :label="status.label" />
       <UButton
         v-if="!connection.active"
-        :label="connection.status === 'logged_out' ? 'Parear de novo' : 'Reconectar'"
+        :label="
+          connection.status === 'logged_out' ? t('connection.pairAgain') : t('connection.reconnect')
+        "
         icon="i-lucide-plug"
         :loading="busy"
         @click="act('reconnect')"
       />
       <UButton
         v-else
-        label="Fechar"
+        :label="t('common.close')"
         icon="i-lucide-power-off"
         color="neutral"
         variant="outline"
@@ -706,7 +712,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           icon="i-lucide-ellipsis-vertical"
           color="neutral"
           variant="ghost"
-          aria-label="Mais ações"
+          :aria-label="t('connection.moreActions')"
         />
       </UDropdownMenu>
     </template>
@@ -724,7 +730,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         </span>
         <span class="inline-flex items-center gap-1.5">
           <UIcon name="i-lucide-calendar" class="size-4" />
-          Criada em {{ formatDateTime(connection.createdAt) }}
+          {{ t('connection.createdOn', { date: formatDateTime(connection.createdAt) }) }}
         </span>
       </div>
 
@@ -734,21 +740,16 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <div
             class="grid size-64 shrink-0 place-items-center rounded-xl bg-white p-3 ring-1 ring-default"
           >
-            <img
-              v-if="liveQr"
-              :src="liveQr"
-              alt="QR code para conectar o WhatsApp"
-              class="size-full"
-            />
+            <img v-if="liveQr" :src="liveQr" :alt="t('connection.qr.alt')" class="size-full" />
             <div v-else class="flex flex-col items-center gap-2 text-sm text-neutral-500">
               <UIcon name="i-lucide-loader" class="size-6 animate-spin" />
-              Gerando QR code…
+              {{ t('connection.qr.generating') }}
             </div>
           </div>
           <div class="space-y-4">
             <div>
-              <h2 class="text-lg font-semibold text-highlighted">Conecte o WhatsApp</h2>
-              <p class="text-sm text-muted">O código é renovado sozinho a cada poucos segundos.</p>
+              <h2 class="text-lg font-semibold text-highlighted">{{ t('connection.qr.title') }}</h2>
+              <p class="text-sm text-muted">{{ t('connection.qr.refreshHint') }}</p>
             </div>
             <ol class="space-y-3 text-sm">
               <li v-for="(step, i) in qrSteps" :key="i" class="flex gap-3">
@@ -769,11 +770,14 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         color="info"
         variant="subtle"
         icon="i-lucide-refresh-cw"
-        title="Reconectando automaticamente"
+        :title="t('connection.reconnecting.title')"
         :description="
           connection.reconnect.nextAttemptAt
-            ? `A conexão caiu. Tentativa ${connection.reconnect.attempt}, a próxima às ${formatDateTime(connection.reconnect.nextAttemptAt)}. As esperas aumentam aos poucos, até 5 minutos.`
-            : `A conexão caiu. Tentativa ${connection.reconnect.attempt} em andamento…`
+            ? t('connection.reconnecting.scheduled', {
+                attempt: connection.reconnect.attempt,
+                date: formatDateTime(connection.reconnect.nextAttemptAt),
+              })
+            : t('connection.reconnecting.running', { attempt: connection.reconnect.attempt })
         "
       />
 
@@ -782,8 +786,15 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         color="warning"
         variant="subtle"
         icon="i-lucide-info"
-        title="Conexão deslogada"
-        :description="`Deslogada em ${formatDateTime(connection.loggedOutAt)}. ${connection.keepDataOnLogout ? 'O histórico continua salvo' : 'Os dados da conexão foram apagados'}; use “Parear de novo” para ler um novo QR code.`"
+        :title="t('connection.loggedOut.title')"
+        :description="
+          t(
+            connection.keepDataOnLogout
+              ? 'connection.loggedOut.descriptionKept'
+              : 'connection.loggedOut.descriptionWiped',
+            { date: formatDateTime(connection.loggedOutAt) }
+          )
+        "
       />
 
       <!-- Configurações -->
@@ -791,7 +802,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         <template #header>
           <div class="flex items-center gap-2 font-medium text-highlighted">
             <UIcon name="i-lucide-settings-2" class="size-4" />
-            Retenção de dados
+            {{ t('connection.retention') }}
           </div>
         </template>
         <ul class="divide-y divide-default">
@@ -814,12 +825,10 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           </li>
           <li class="space-y-3 px-4 py-3 sm:px-6">
             <div class="space-y-0.5">
-              <p class="text-sm font-medium text-highlighted">Não baixar mídias</p>
-              <p class="text-sm text-muted">
-                Marque os tipos que não devem ser baixados para o servidor. A mensagem continua
-                salva (com legenda e nome do arquivo), só o arquivo não é baixado. Vale para as
-                próximas mídias e para as que ainda estão na fila.
+              <p class="text-sm font-medium text-highlighted">
+                {{ t('connection.skipMedia.label') }}
               </p>
+              <p class="text-sm text-muted">{{ t('connection.skipMedia.description') }}</p>
             </div>
             <UCheckboxGroup
               :model-value="connection.skipMediaTypes"
@@ -838,7 +847,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         <template #header>
           <div class="flex items-center gap-2 font-medium text-highlighted">
             <UIcon name="i-lucide-mic" class="size-4" />
-            Ligações
+            {{ t('connection.callsCard') }}
           </div>
         </template>
         <ul class="divide-y divide-default">
@@ -858,7 +867,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                 "
                 class="text-sm text-warning"
               >
-                Só funciona com “Gravar ligações” ligada.
+                {{ t('connection.settings.analyzeNeedsRecording') }}
               </p>
               <p
                 v-if="
@@ -866,7 +875,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                 "
                 class="text-sm text-warning"
               >
-                Configure o provedor de IA abaixo para as análises rodarem.
+                {{ t('connection.settings.analyzeNeedsAi') }}
               </p>
             </div>
             <USwitch
@@ -884,8 +893,8 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           color="warning"
           variant="subtle"
           class="rounded-none border-t border-default"
-          title="Avise antes de gravar"
-          description="Gravar uma conversa envolve dados pessoais (LGPD). Informe a outra pessoa no início da ligação e use as gravações só para a finalidade informada. As gravações ficam na pasta de mídias do servidor e são apagadas com os dados da conexão."
+          :title="t('connection.recordingNotice.title')"
+          :description="t('connection.recordingNotice.description')"
         />
       </UCard>
 
@@ -895,12 +904,12 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2 font-medium text-highlighted">
               <UIcon name="i-lucide-bot" class="size-4" />
-              Inteligência artificial
+              {{ t('connection.ai.title') }}
             </div>
             <div class="flex gap-2">
               <UButton
                 v-if="ai"
-                label="Testar"
+                :label="t('connection.ai.test')"
                 icon="i-lucide-flask-conical"
                 color="neutral"
                 variant="outline"
@@ -909,7 +918,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                 @click="testAi"
               />
               <UButton
-                :label="ai ? 'Editar' : 'Configurar'"
+                :label="ai ? t('connection.ai.edit') : t('connection.ai.configure')"
                 icon="i-lucide-settings"
                 size="sm"
                 @click="aiOpen = true"
@@ -919,19 +928,20 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         </template>
         <p v-if="ai" class="text-sm text-muted">
           <span class="font-medium text-highlighted">{{ providerLabel(ai.provider) }}</span>
-          · modelo <span class="font-mono">{{ ai.model }}</span>
+          · {{ t('connection.ai.model') }} <span class="font-mono">{{ ai.model }}</span>
           <template v-if="ai.provider === 'local'">
             · <span class="font-mono">{{ ai.host }}:{{ ai.port }}</span>
           </template>
           <template v-else-if="ai.provider === 'compatible'">
             · <span class="font-mono">{{ ai.baseUrl }}</span>
           </template>
-          · últimas {{ ai.contextMessages }} mensagens como contexto. Ligue a
-          <strong>Utilização de IA</strong> em cada chat que a IA deve responder.
+          · {{ t('connection.ai.contextSummary', { n: ai.contextMessages }) }}
+          {{ t('connection.ai.usageBefore') }}
+          <strong>{{ t('connection.ai.usage') }}</strong>
+          {{ t('connection.ai.usageAfter') }}
         </p>
         <p v-else class="text-sm text-muted">
-          Nenhum provedor configurado. Configure o Claude, o ChatGPT, outra API compatível ou uma IA
-          local para responder automaticamente os chats com “Utilização de IA” ligada.
+          {{ t('connection.ai.none') }}
         </p>
       </UCard>
 
@@ -968,7 +978,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Buscar chats e mensagens"
+            :placeholder="t('connection.searchPlaceholder')"
             class="w-full sm:w-72"
           />
         </div>
@@ -1002,7 +1012,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                     <span class="flex shrink-0 items-center gap-1.5">
                       <UBadge
                         v-if="chat.type !== 'individual'"
-                        :label="CHAT_TYPES[chat.type] ?? chat.type"
+                        :label="chatTypeLabel(chat.type)"
                         color="neutral"
                         variant="soft"
                         size="sm"
@@ -1011,7 +1021,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                         v-if="chat.aiEnabled"
                         name="i-lucide-bot"
                         class="size-3.5 text-primary"
-                        aria-label="IA ligada"
+                        :aria-label="t('connection.aiOn')"
                       />
                       <UIcon v-if="chat.pinned" name="i-lucide-pin" class="size-3.5 text-dimmed" />
                       <UIcon
@@ -1034,11 +1044,9 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <UEmpty
             v-else
             icon="i-lucide-messages-square"
-            :title="filtered ? 'Nenhum chat encontrado' : 'Nenhum chat sincronizado ainda'"
+            :title="filtered ? t('connection.chats.noResults') : t('connection.chats.empty')"
             :description="
-              filtered
-                ? 'Tente outro filtro ou busca.'
-                : 'As conversas aparecem aqui assim que o WhatsApp sincronizar.'
+              filtered ? t('connection.chats.noResultsHint') : t('connection.chats.emptyHint')
             "
             variant="naked"
             class="py-12"
@@ -1050,7 +1058,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <template #header>
             <div class="flex items-center gap-2 font-medium text-highlighted">
               <UIcon name="i-lucide-text-search" class="size-4" />
-              Mensagens com “{{ filters.q }}”
+              {{ t('connection.messagesWith', { q: filters.q }) }}
               <UBadge :label="String(messageResults.length)" color="neutral" variant="soft" />
             </div>
           </template>
@@ -1077,8 +1085,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             </li>
           </ul>
           <p v-else class="px-4 py-6 text-center text-sm text-muted">
-            Nenhuma mensagem encontrada. A busca entende plural e conjugação (“boletos” acha
-            “boleto”); use aspas para frase exata e -palavra para excluir.
+            {{ t('connection.noMessagesFound') }}
           </p>
         </UCard>
       </section>
@@ -1098,12 +1105,20 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium text-highlighted">{{ c.from }}</p>
               <p class="truncate text-sm text-muted">
-                {{ c.direction === 'outgoing' ? 'Feita' : 'Recebida' }} ·
-                {{ c.isVideo ? 'Vídeo' : 'Voz' }}{{ c.group ? ` · em ${c.group}` : ''
+                {{
+                  c.direction === 'outgoing'
+                    ? t('connection.calls.outgoing')
+                    : t('connection.calls.incoming')
+                }}
+                · {{ c.isVideo ? t('connection.calls.video') : t('connection.calls.voice')
+                }}{{ c.group ? ` · ${t('connection.calls.inGroup', { group: c.group })}` : ''
                 }}{{ c.durationSeconds ? ` · ${formatCallDuration(c.durationSeconds)}` : '' }}
               </p>
             </div>
-            <UTooltip v-if="c.recordingStatus === 'recording'" text="Gravando">
+            <UTooltip
+              v-if="c.recordingStatus === 'recording'"
+              :text="t('connection.calls.recording')"
+            >
               <UIcon name="i-lucide-circle-dot" class="size-4 animate-pulse text-error" />
             </UTooltip>
             <UButton
@@ -1115,12 +1130,16 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                     ? 'i-lucide-clapperboard'
                     : 'i-lucide-audio-lines'
               "
-              :label="c.analysisStatus ? ANALYSIS_STATUS[c.analysisStatus]?.label : 'Gravação'"
+              :label="
+                c.analysisStatus
+                  ? analysisStatus(c.analysisStatus)?.label
+                  : t('connection.recording.title')
+              "
               :color="
                 c.recordingStatus === 'failed'
                   ? 'error'
                   : c.analysisStatus
-                    ? (ANALYSIS_STATUS[c.analysisStatus]?.color ?? 'neutral')
+                    ? (analysisStatus(c.analysisStatus)?.color ?? 'neutral')
                     : 'neutral'
               "
               variant="soft"
@@ -1128,30 +1147,30 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
               @click="openRecording(c)"
             />
             <div v-if="canCallBack && !c.isGroup" class="flex gap-1">
-              <UTooltip text="Ligar (voz)">
+              <UTooltip :text="t('connection.calls.callVoice')">
                 <UButton
                   icon="i-lucide-phone"
                   color="neutral"
                   variant="ghost"
                   size="sm"
-                  aria-label="Ligar (voz)"
+                  :aria-label="t('connection.calls.callVoice')"
                   @click="callBack(c, false)"
                 />
               </UTooltip>
-              <UTooltip v-if="canVideoCall" text="Ligar (vídeo)">
+              <UTooltip v-if="canVideoCall" :text="t('connection.calls.callVideo')">
                 <UButton
                   icon="i-lucide-video"
                   color="neutral"
                   variant="ghost"
                   size="sm"
-                  aria-label="Ligar (vídeo)"
+                  :aria-label="t('connection.calls.callVideo')"
                   @click="callBack(c, true)"
                 />
               </UTooltip>
             </div>
             <div class="text-right">
               <UBadge
-                :label="CALL_STATUS[c.status] ?? c.status"
+                :label="callStatusLabel(c.status)"
                 :color="missedCall(c.status) ? 'error' : c.acceptedAt ? 'success' : 'neutral'"
                 variant="subtle"
               />
@@ -1162,7 +1181,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         <UEmpty
           v-else
           icon="i-lucide-phone"
-          title="Nenhuma chamada registrada"
+          :title="t('connection.calls.empty')"
           variant="naked"
           class="py-12"
         />
@@ -1174,16 +1193,18 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <li v-for="l in labels" :key="l.id" class="flex items-center gap-3 px-4 py-3">
             <span class="size-3 rounded-full" :style="{ background: labelColor(l.color) }" />
             <span class="flex-1 font-medium text-highlighted">
-              {{ l.name ?? `Etiqueta ${l.id}` }}
+              {{ l.name ?? t('connection.labels.fallback', { id: l.id }) }}
             </span>
-            <span class="text-sm text-muted">{{ l.chats }} chats · {{ l.messages }} mensagens</span>
+            <span class="text-sm text-muted">{{
+              t('connection.labels.counts', { chats: l.chats, messages: l.messages })
+            }}</span>
           </li>
         </ul>
         <UEmpty
           v-else
           icon="i-lucide-tag"
-          title="Nenhuma etiqueta"
-          description="Etiquetas existem apenas no WhatsApp Business."
+          :title="t('connection.labels.empty')"
+          :description="t('connection.labels.emptyHint')"
           variant="naked"
           class="py-12"
         />
@@ -1204,7 +1225,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         <UEmpty
           v-else
           icon="i-lucide-ban"
-          title="Nenhum contato bloqueado"
+          :title="t('connection.blocked.empty')"
           variant="naked"
           class="py-12"
         />
@@ -1221,14 +1242,12 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             <UAvatar :alt="r.participant" />
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium text-highlighted">{{ r.participant }}</p>
-              <p class="truncate text-sm text-muted">
-                {{ r.group }} · {{ JOIN_METHODS[r.method ?? ''] ?? '—' }}
-              </p>
+              <p class="truncate text-sm text-muted">{{ r.group }} · {{ joinMethod(r.method) }}</p>
             </div>
             <div class="text-right">
               <UBadge
-                :label="JOIN_STATUS[r.status]?.label ?? r.status"
-                :color="JOIN_STATUS[r.status]?.color ?? 'neutral'"
+                :label="joinStatus(r.status)?.label ?? r.status"
+                :color="joinStatus(r.status)?.color ?? 'neutral'"
                 variant="subtle"
               />
               <p class="mt-1 text-xs text-dimmed">{{ formatDateTime(r.at) }}</p>
@@ -1238,7 +1257,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         <UEmpty
           v-else
           icon="i-lucide-user-plus"
-          title="Nenhum pedido de entrada"
+          :title="t('connection.requests.empty')"
           variant="naked"
           class="py-12"
         />
@@ -1248,13 +1267,13 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
     <!-- Provedor de IA -->
     <UModal
       v-model:open="aiOpen"
-      title="Provedor de IA"
-      description="Usado nos chats com “Utilização de IA” ligada."
+      :title="t('connection.ai.modalTitle')"
+      :description="t('connection.ai.modalDescription')"
       :ui="{ content: 'sm:max-w-xl' }"
     >
       <template #body>
         <form id="ai-form" class="space-y-4" @submit.prevent="saveAi">
-          <UFormField label="Provedor" :error="aiForm.errors.provider">
+          <UFormField :label="t('connection.ai.provider')" :error="aiForm.errors.provider">
             <URadioGroup
               v-model="aiForm.provider"
               :items="AI_PROVIDERS"
@@ -1263,19 +1282,19 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             />
           </UFormField>
 
-          <UFormField label="Modelo" required :error="aiForm.errors.model">
+          <UFormField :label="t('connection.ai.modelLabel')" required :error="aiForm.errors.model">
             <UInput
               v-model="aiForm.model"
-              :placeholder="MODEL_HINTS[aiForm.provider]"
+              :placeholder="modelHint(aiForm.provider)"
               class="w-full font-mono"
             />
           </UFormField>
 
           <UFormField
             v-if="aiForm.provider === 'compatible'"
-            label="URL base da API"
+            :label="t('connection.ai.baseUrl')"
             required
-            hint="termina em /v1"
+            :hint="t('connection.ai.baseUrlHint')"
             :error="aiForm.errors.baseUrl"
           >
             <UInput
@@ -1299,18 +1318,17 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
               />
             </UFormField>
             <p class="col-span-3 -mt-2 text-xs text-muted">
-              Chamamos <span class="font-mono">http://HOST:PORT/v1/chat/completions</span>. Ollama
-              usa a porta 11434; LM Studio, 1234.
+              {{ t('connection.ai.localHintBefore') }}
+              <span class="font-mono">http://HOST:PORT/v1/chat/completions</span>.
+              {{ t('connection.ai.localHintAfter') }}
             </p>
           </div>
 
           <UFormField
-            label="Chave da API"
+            :label="t('connection.ai.apiKey')"
             :required="needsKey && !ai?.hasApiKey"
-            :hint="needsKey ? undefined : 'opcional'"
-            :help="
-              ai?.hasApiKey ? 'Já existe uma chave salva. Deixe vazio para mantê-la.' : undefined
-            "
+            :hint="needsKey ? undefined : t('connection.ai.optional')"
+            :help="ai?.hasApiKey ? t('connection.ai.keySaved') : undefined"
             :error="aiForm.errors.apiKey"
           >
             <UInput
@@ -1323,16 +1341,19 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           </UFormField>
 
           <UFormField
-            label="Instruções para a IA"
-            hint="opcional"
-            help="Quem a IA é, o que pode responder e o tom. Vazio usa uma instrução padrão em português."
+            :label="t('connection.ai.systemPrompt')"
+            :hint="t('connection.ai.optional')"
+            :help="t('connection.ai.systemPromptHelp')"
             :error="aiForm.errors.systemPrompt"
           >
             <UTextarea v-model="aiForm.systemPrompt" :rows="4" autoresize class="w-full" />
           </UFormField>
 
           <div class="grid grid-cols-2 gap-3">
-            <UFormField label="Mensagens de contexto" :error="aiForm.errors.contextMessages">
+            <UFormField
+              :label="t('connection.ai.contextMessages')"
+              :error="aiForm.errors.contextMessages"
+            >
               <UInput
                 v-model.number="aiForm.contextMessages"
                 type="number"
@@ -1341,7 +1362,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                 class="w-full"
               />
             </UFormField>
-            <UFormField label="Limite de tokens da resposta" :error="aiForm.errors.maxTokens">
+            <UFormField :label="t('connection.ai.maxTokens')" :error="aiForm.errors.maxTokens">
               <UInput
                 v-model.number="aiForm.maxTokens"
                 type="number"
@@ -1352,20 +1373,19 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             </UFormField>
           </div>
 
-          <USeparator label="Análise de ligações" />
+          <USeparator :label="t('connection.ai.analysisSection')" />
           <p class="text-sm text-muted">
-            A gravação é transcrita num endpoint
+            {{ t('connection.ai.transcriptionBefore') }}
             <span class="font-mono">/audio/transcriptions</span>
-            no formato da OpenAI (OpenAI, Groq, servidor Whisper local…) e o texto é analisado pelo
-            modelo acima.
+            {{ t('connection.ai.transcriptionAfter') }}
             <template v-if="aiForm.provider === 'anthropic'">
-              A Anthropic não transcreve áudio: informe a URL de transcrição.
+              {{ t('connection.ai.transcriptionAnthropic') }}
             </template>
-            <template v-else> Vazio usa o endereço e a chave do provedor. </template>
+            <template v-else> {{ t('connection.ai.transcriptionDefault') }} </template>
           </p>
           <div class="grid grid-cols-2 gap-3">
             <UFormField
-              label="URL da transcrição"
+              :label="t('connection.ai.transcriptionUrl')"
               class="col-span-2"
               :error="aiForm.errors.transcriptionBaseUrl"
             >
@@ -1376,8 +1396,8 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
               />
             </UFormField>
             <UFormField
-              label="Modelo de transcrição"
-              hint="padrão: whisper-1"
+              :label="t('connection.ai.transcriptionModel')"
+              :hint="t('connection.ai.transcriptionModelHint')"
               :error="aiForm.errors.transcriptionModel"
             >
               <UInput
@@ -1387,12 +1407,12 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
               />
             </UFormField>
             <UFormField
-              label="Chave da transcrição"
-              hint="opcional"
+              :label="t('connection.ai.transcriptionKey')"
+              :hint="t('connection.ai.optional')"
               :help="
                 ai?.hasTranscriptionApiKey
-                  ? 'Já existe uma chave salva. Deixe vazio para mantê-la.'
-                  : 'Com uma URL própria, a chave do provedor não é enviada para ela.'
+                  ? t('connection.ai.keySaved')
+                  : t('connection.ai.transcriptionKeyHelp')
               "
               :error="aiForm.errors.transcriptionApiKey"
             >
@@ -1406,9 +1426,9 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             </UFormField>
           </div>
           <UFormField
-            label="Instruções para a análise"
-            hint="opcional"
-            help="O que a IA deve tirar de cada ligação. Vazio usa resumo, assuntos, tom, pedidos, próximos passos e resultado."
+            :label="t('connection.ai.analysisPrompt')"
+            :hint="t('connection.ai.optional')"
+            :help="t('connection.ai.analysisPromptHelp')"
             :error="aiForm.errors.callAnalysisPrompt"
           >
             <UTextarea v-model="aiForm.callAnalysisPrompt" :rows="3" autoresize class="w-full" />
@@ -1419,7 +1439,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
         <div class="flex w-full items-center justify-between gap-2">
           <UButton
             v-if="ai"
-            label="Remover"
+            :label="t('common.remove')"
             icon="i-lucide-trash-2"
             color="error"
             variant="ghost"
@@ -1427,8 +1447,18 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           />
           <span v-else />
           <div class="flex gap-2">
-            <UButton label="Cancelar" color="neutral" variant="outline" @click="aiOpen = false" />
-            <UButton type="submit" form="ai-form" label="Salvar" :loading="aiForm.processing" />
+            <UButton
+              :label="t('common.cancel')"
+              color="neutral"
+              variant="outline"
+              @click="aiOpen = false"
+            />
+            <UButton
+              type="submit"
+              form="ai-form"
+              :label="t('common.save')"
+              :loading="aiForm.processing"
+            />
           </div>
         </div>
       </template>
@@ -1437,10 +1467,15 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
     <!-- Gravação e análise de uma ligação -->
     <UModal
       :open="!!recordingOf"
-      :title="recordingOf ? `Ligação com ${recordingOf.from}` : ''"
+      :title="recordingOf ? t('connection.recording.callWith', { name: recordingOf.from }) : ''"
       :description="
         recordingOf
-          ? `${recordingOf.direction === 'outgoing' ? 'Feita' : 'Recebida'} em ${formatDateTime(recordingOf.startedAt)}`
+          ? t(
+              recordingOf.direction === 'outgoing'
+                ? 'connection.recording.placedOn'
+                : 'connection.recording.receivedOn',
+              { date: formatDateTime(recordingOf.startedAt) }
+            )
           : ''
       "
       :ui="{ content: 'sm:max-w-2xl' }"
@@ -1453,8 +1488,8 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             color="error"
             variant="subtle"
             icon="i-lucide-mic-off"
-            title="A gravação falhou"
-            description="O arquivo não pôde ser salvo. Veja os logs do servidor."
+            :title="t('connection.recording.failed')"
+            :description="t('connection.recording.failedHint')"
           />
           <div v-else-if="recordingOf.recordingStatus === 'saved'" class="space-y-2">
             <CallRecordingPlayer
@@ -1465,9 +1500,9 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             />
             <p class="text-xs text-muted">
               <template v-if="recordingDetails?.recordingVideo">
-                Vídeo do contato com o seu no canto; o som vem da gravação de áudio.
+                {{ t('connection.recording.videoHint') }}
               </template>
-              Áudio estéreo: você no canal esquerdo, o contato no direito.
+              {{ t('connection.recording.stereoHint') }}
               {{
                 recordingOf.recordingDurationSeconds !== null
                   ? `${formatCallDuration(recordingOf.recordingDurationSeconds)} · `
@@ -1478,16 +1513,19 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
 
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-3">
-              <p class="text-sm font-medium text-highlighted">Análise da IA</p>
+              <p class="text-sm font-medium text-highlighted">
+                {{ t('connection.analysis.aiTitle') }}
+              </p>
               <UBadge
                 v-if="recordingDetails?.analysisStatus"
-                :label="ANALYSIS_STATUS[recordingDetails.analysisStatus]?.label"
-                :color="ANALYSIS_STATUS[recordingDetails.analysisStatus]?.color"
+                :label="analysisStatus(recordingDetails.analysisStatus)?.label"
+                :color="analysisStatus(recordingDetails.analysisStatus)?.color"
                 variant="subtle"
               />
             </div>
             <div v-if="!recordingDetails" class="flex items-center gap-2 text-sm text-muted">
-              <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" /> Carregando…
+              <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+              {{ t('common.loading') }}
             </div>
             <template v-else>
               <UAlert
@@ -1510,13 +1548,15 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                 "
                 class="text-sm text-muted"
               >
-                A gravação está sendo transcrita e analisada. Esta janela atualiza sozinha.
+                {{ t('connection.analysis.running') }}
               </p>
               <p v-else-if="!recordingDetails.analysisStatus" class="text-sm text-muted">
-                Esta gravação ainda não foi analisada.
+                {{ t('connection.analysis.notYet') }}
               </p>
               <details v-if="recordingDetails.transcript" class="text-sm">
-                <summary class="cursor-pointer font-medium text-highlighted">Transcrição</summary>
+                <summary class="cursor-pointer font-medium text-highlighted">
+                  {{ t('connection.analysis.transcript') }}
+                </summary>
                 <p
                   class="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-md bg-elevated p-3 font-mono text-xs"
                 >
@@ -1532,13 +1572,13 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <div class="flex gap-2">
             <template v-if="confirmDeleteRecording">
               <UButton
-                label="Apagar mesmo"
+                :label="t('connection.recording.confirmDelete')"
                 color="error"
                 :loading="recordingBusy"
                 @click="removeRecording"
               />
               <UButton
-                label="Cancelar"
+                :label="t('common.cancel')"
                 color="neutral"
                 variant="ghost"
                 @click="confirmDeleteRecording = false"
@@ -1546,7 +1586,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
             </template>
             <UButton
               v-else
-              label="Apagar gravação"
+              :label="t('connection.recording.delete')"
               icon="i-lucide-trash-2"
               color="error"
               variant="ghost"
@@ -1557,7 +1597,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <div v-if="recordingOf.recordingStatus === 'saved'" class="flex gap-2">
             <UDropdownMenu :items="downloadItems">
               <UButton
-                label="Baixar"
+                :label="t('common.download')"
                 icon="i-lucide-download"
                 trailing-icon="i-lucide-chevron-down"
                 color="neutral"
@@ -1565,7 +1605,11 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
               />
             </UDropdownMenu>
             <UButton
-              :label="recordingDetails?.analysisStatus ? 'Analisar de novo' : 'Analisar com IA'"
+              :label="
+                recordingDetails?.analysisStatus
+                  ? t('connection.analysis.again')
+                  : t('connection.analysis.start')
+              "
               icon="i-lucide-sparkles"
               :loading="recordingBusy"
               :disabled="
@@ -1589,7 +1633,12 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
     >
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton label="Cancelar" color="neutral" variant="outline" @click="confirming = null" />
+          <UButton
+            :label="t('common.cancel')"
+            color="neutral"
+            variant="outline"
+            @click="confirming = null"
+          />
           <UButton
             :label="pending?.label"
             color="error"

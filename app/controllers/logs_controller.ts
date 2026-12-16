@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logsConfig from '#config/logs'
+import { t } from '#i18n/index'
 import WhatsappSession from '#models/whatsapp_session'
 import activityLog, { type LogDocument, type LogQuery } from '#services/logs/activity_log'
 import {
@@ -116,7 +117,7 @@ export default class LogsController {
     } catch (error) {
       return inertia.render('logs/index', {
         ...base,
-        error: `Não foi possível ler os logs no MongoDB: ${(error as Error).message}`,
+        error: t('errors.logsUnavailable', { message: (error as Error).message }),
         logs: [],
         hasMore: false,
         counts: { categories: {}, levels: {} },

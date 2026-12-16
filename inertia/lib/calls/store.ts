@@ -1,5 +1,6 @@
 import { markRaw, reactive } from 'vue'
 import { listen } from '~/lib/realtime'
+import { t } from '~/i18n'
 import {
   AUDIO,
   CallAudio,
@@ -117,8 +118,10 @@ export async function api<T>(
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await response.json().catch(() => null)
-  if (!data) throw new Error('Sessão expirada. Recarregue a página.')
-  if (!response.ok) throw new Error(data.error?.message ?? `Erro ${response.status}`)
+  if (!data) throw new Error(t('calls.errors.sessionExpired'))
+  if (!response.ok) {
+    throw new Error(data.error?.message ?? t('calls.errors.http', { status: response.status }))
+  }
   return data as T
 }
 
@@ -210,7 +213,7 @@ export async function refreshCalls() {
 
 function busy() {
   if (callState.current && callState.current.phase !== 'ended') {
-    throw new Error('Já existe uma ligação em andamento nesta aba.')
+    throw new Error(t('calls.errors.busy'))
   }
 }
 
@@ -399,7 +402,7 @@ async function connect(token: string, { video }: { video: boolean }) {
 
   await new Promise<void>((resolve, reject) => {
     ws.onopen = () => resolve()
-    ws.onerror = () => reject(new Error('Não foi possível abrir a conexão de mídia da ligação.'))
+    ws.onerror = () => reject(new Error(t('calls.errors.mediaSocket')))
   })
 
   ws.onmessage = (event) => onMessage(event.data)
@@ -407,7 +410,7 @@ async function connect(token: string, { video }: { video: boolean }) {
     if (socket !== ws) return
     socket = null
     if (callState.current?.phase !== 'ended') {
-      finish(null, event.code === 4000 ? 'A ligação foi aberta em outra aba.' : null)
+      finish(null, event.code === 4000 ? t('calls.ended.otherTab') : null)
     }
   }
 
@@ -508,11 +511,8 @@ function onMessage(data: ArrayBuffer | string) {
   }
 }
 
-const END_MESSAGES: Record<string, string> = {
-  local: 'Você encerrou a ligação.',
-  media: 'A conexão de áudio/vídeo falhou.',
-  connection: 'A conexão do WhatsApp caiu.',
-}
+const END_REASONS = ['local', 'media', 'connection'] as const
+type EndReason = (typeof END_REASONS)[number]
 
 function finish(reason: string | null, message: string | null) {
   const current = callState.current
@@ -523,9 +523,11 @@ function finish(reason: string | null, message: string | null) {
     message ??
     (reason === 'peer'
       ? answered
-        ? 'A outra pessoa encerrou a ligação.'
-        : 'A ligação não foi atendida.'
-      : (END_MESSAGES[reason ?? ''] ?? 'Ligação encerrada.'))
+        ? t('calls.ended.peer')
+        : t('calls.ended.unanswered')
+      : END_REASONS.includes(reason as EndReason)
+        ? t(`calls.ended.${reason as EndReason}`)
+        : t('calls.ended.default'))
   cleanup()
   endTimer = setTimeout(dismiss, 5_000)
 }
