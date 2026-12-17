@@ -365,6 +365,11 @@ export const searchMessagesValidator = vine.create({
   limit: vine.number().withoutDecimals().min(1).max(200).optional(),
 })
 
+/** Busca dentro de um chat (tela do chat). */
+export const chatSearchValidator = vine.create({
+  q: vine.string().trim().minLength(2).maxLength(200),
+})
+
 /** Alteração de um chat: flag "Utilização de IA". */
 export const updateChatValidator = vine.create({
   aiEnabled: vine.boolean(),

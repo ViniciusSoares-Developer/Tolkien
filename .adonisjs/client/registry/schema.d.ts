@@ -294,6 +294,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['read']>>>
     }
   }
+  'whatsapp.chats.search': {
+    methods: ["GET","HEAD"]
+    pattern: '/whatsapp/:key/chats/:jid/search'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { key: ParamValue; jid: ParamValue }
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/api').chatSearchValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['search']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['search']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/whatsapp_chats_controller').default['search']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'whatsapp.chats.ai': {
     methods: ["PUT"]
     pattern: '/whatsapp/:key/chats/:jid/ai'

@@ -260,7 +260,7 @@ export class WhatsappService extends EventEmitter<WhatsappEvents> {
 
     const recent = await WhatsappMessage.forChat(sessionKey, chatJid)
       .whereNull('deleted_at')
-      .whereNotNull('text')
+      .whereNotNull('encrypted_text')
       .whereNot('type', 'system')
       .orderByRaw('sent_at DESC NULLS LAST, id DESC')
       .limit(settings.contextMessages)

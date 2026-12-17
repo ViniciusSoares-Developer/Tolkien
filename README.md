@@ -55,13 +55,14 @@ Com Docker, só é preciso o Docker com Compose: o `docker-compose.yaml` sobe to
 
 3. Acesse `http://localhost:3333` e entre com a `APP_ACCESS_KEY`.
 
-Na primeira subida, o contêiner gera o `APP_KEY` e a chave de criptografia do WhatsApp, se estiverem vazios, e roda as
-migrations sozinho.
+Na primeira subida, o contêiner gera o `APP_KEY` e as duas chaves de criptografia do WhatsApp (sessões e mensagens), se
+estiverem vazios, e roda as migrations sozinho.
 
 Cuidados:
 
-- **Guarde a chave de criptografia** (`WHATSAPP_ENCRYPTION_KEY`, ou o arquivo no volume de secrets). Sem ela, todas as
-  conexões pareadas se perdem e será preciso parear de novo.
+- **Guarde as chaves de criptografia** (`WHATSAPP_ENCRYPTION_KEY` e `WHATSAPP_MESSAGE_ENCRYPTION_KEY`, ou os arquivos no
+  volume de secrets). Sem a primeira, todas as conexões pareadas se perdem e será preciso parear de novo; sem a segunda,
+  o conteúdo das mensagens salvas fica ilegível.
 - **Portas ocupadas:** se alguma das portas padrão (3333, 5432, 6379, 27017) já estiver em uso na máquina, troque no
   `.env` com `APP_PORT`, `DOCKER_DB_PORT`, `DOCKER_REDIS_PORT` e `DOCKER_MONGO_PORT`.
 - **Proxy reverso:** precisa repassar WebSocket (cabeçalhos `Upgrade`/`Connection`) para as ligações funcionarem.
@@ -86,7 +87,7 @@ Cuidados:
    ```sh
    cp .env.example .env
    node ace generate:key            # APP_KEY
-   node ace generate:whatsapp-key   # WHATSAPP_ENCRYPTION_KEY
+   node ace generate:whatsapp-key   # WHATSAPP_ENCRYPTION_KEY e WHATSAPP_MESSAGE_ENCRYPTION_KEY
    ```
 
    Depois, edite o `.env`: defina `APP_ACCESS_KEY` e confira os dados do banco (`DB_*`), do Redis (`REDIS_*`) e do
@@ -105,22 +106,23 @@ Cuidados:
 
 Todas as opções ficam no `.env`. As principais:
 
-| Variável                                                      | Obrigatória | Para quê                                                                                         |
-| ------------------------------------------------------------- | :---------: | ------------------------------------------------------------------------------------------------ |
-| `APP_KEY`                                                     |     sim     | Chave interna do servidor (cookies e sessão). Gere com `node ace generate:key`                   |
-| `APP_ACCESS_KEY`                                              |     sim     | Senha da tela de login                                                                           |
-| `WHATSAPP_ENCRYPTION_KEY`                                     |     sim     | Chave AES-256 que protege as credenciais das conexões. Gere com `node ace generate:whatsapp-key` |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` |     sim     | PostgreSQL                                                                                       |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`                  |     sim     | Redis                                                                                            |
-| `API_KEY`                                                     |     não     | Chave da API REST. Sem ela, a API fica desligada                                                 |
-| `APP_URL`                                                     |     não     | Endereço público, usado nos exemplos da documentação da API                                      |
-| `MONGODB_URL`, `MONGODB_DATABASE`                             |     não     | Log geral. Sem `MONGODB_URL`, o log fica desligado                                               |
-| `LOGS_RETENTION_DAYS`                                         |     não     | Dias que cada registro do log fica guardado (padrão 30)                                          |
-| `WHATSAPP_MEDIA_PATH`                                         |     não     | Pasta das mídias e gravações (padrão `storage/whatsapp`)                                         |
-| `WHATSAPP_MEDIA_MAX_MB`                                       |     não     | Tamanho máximo por arquivo baixado (padrão 100)                                                  |
-| `WHATSAPP_CALLS_ENABLED`                                      |     não     | Ligações pela interface (padrão `true`)                                                          |
-| `WHATSAPP_PUBSUB_ENABLED`                                     |     não     | Publicar eventos no Redis Pub/Sub (padrão `true`)                                                |
-| `WHATSAPP_DEVICE_NAME`                                        |     não     | Nome que aparece em "Aparelhos conectados" no celular                                            |
+| Variável                                                      | Obrigatória | Para quê                                                                                            |
+| ------------------------------------------------------------- | :---------: | --------------------------------------------------------------------------------------------------- |
+| `APP_KEY`                                                     |     sim     | Chave interna do servidor (cookies e sessão). Gere com `node ace generate:key`                      |
+| `APP_ACCESS_KEY`                                              |     sim     | Senha da tela de login                                                                              |
+| `WHATSAPP_ENCRYPTION_KEY`                                     |     sim     | Chave AES-256 que protege as credenciais das conexões. Gere com `node ace generate:whatsapp-key`    |
+| `WHATSAPP_MESSAGE_ENCRYPTION_KEY`                             |     sim     | Chave AES-256 do conteúdo das mensagens e da busca (diferente da anterior). Gerada no mesmo comando |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` |     sim     | PostgreSQL                                                                                          |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`                  |     sim     | Redis                                                                                               |
+| `API_KEY`                                                     |     não     | Chave da API REST. Sem ela, a API fica desligada                                                    |
+| `APP_URL`                                                     |     não     | Endereço público, usado nos exemplos da documentação da API                                         |
+| `MONGODB_URL`, `MONGODB_DATABASE`                             |     não     | Log geral. Sem `MONGODB_URL`, o log fica desligado                                                  |
+| `LOGS_RETENTION_DAYS`                                         |     não     | Dias que cada registro do log fica guardado (padrão 30)                                             |
+| `WHATSAPP_MEDIA_PATH`                                         |     não     | Pasta das mídias e gravações (padrão `storage/whatsapp`)                                            |
+| `WHATSAPP_MEDIA_MAX_MB`                                       |     não     | Tamanho máximo por arquivo baixado (padrão 100)                                                     |
+| `WHATSAPP_CALLS_ENABLED`                                      |     não     | Ligações pela interface (padrão `true`)                                                             |
+| `WHATSAPP_PUBSUB_ENABLED`                                     |     não     | Publicar eventos no Redis Pub/Sub (padrão `true`)                                                   |
+| `WHATSAPP_DEVICE_NAME`                                        |     não     | Nome que aparece em "Aparelhos conectados" no celular                                               |
 
 A lista completa está em [docs/12-infraestrutura.md](docs/12-infraestrutura.md).
 
@@ -141,16 +143,16 @@ A lista completa está em [docs/12-infraestrutura.md](docs/12-infraestrutura.md)
 
 ## Comandos
 
-| Comando                        | O que faz                                                        |
-| ------------------------------ | ---------------------------------------------------------------- |
-| `npm run dev`                  | Servidor de desenvolvimento com recarga automática               |
-| `npm run build`                | Gera o build de produção em `build/`                             |
-| `npm start`                    | Sobe o build de produção                                         |
-| `npm test`                     | Roda os testes (use um banco separado, veja `.env.test`)         |
-| `npm run typecheck`            | Verificação de tipos (servidor e interface)                      |
-| `npm run lint`                 | Lint                                                             |
-| `node ace migration:run`       | Aplica as migrations pendentes                                   |
-| `node ace whatsapp:rotate-key` | Troca a chave de criptografia do WhatsApp sem perder as conexões |
+| Comando                        | O que faz                                                     |
+| ------------------------------ | ------------------------------------------------------------- |
+| `npm run dev`                  | Servidor de desenvolvimento com recarga automática            |
+| `npm run build`                | Gera o build de produção em `build/`                          |
+| `npm start`                    | Sobe o build de produção                                      |
+| `npm test`                     | Roda os testes (use um banco separado, veja `.env.test`)      |
+| `npm run typecheck`            | Verificação de tipos (servidor e interface)                   |
+| `npm run lint`                 | Lint                                                          |
+| `node ace migration:run`       | Aplica as migrations pendentes                                |
+| `node ace whatsapp:rotate-key` | Troca as chaves do WhatsApp sem perder conexões nem mensagens |
 
 ## Versão
 

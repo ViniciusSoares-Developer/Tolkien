@@ -52,6 +52,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Para trocar sem perder dados: node ace whatsapp:rotate-key
   WHATSAPP_ENCRYPTION_KEY: Env.schema.secret.optional(),
   WHATSAPP_ENCRYPTION_KEY_FILE: Env.schema.string.optional(),
+  // WhatsApp: chave AES-256 (32 bytes em base64), diferente da anterior, para o
+  // conteúdo das mensagens e o índice da busca. Mesmo esquema: valor ou arquivo.
+  WHATSAPP_MESSAGE_ENCRYPTION_KEY: Env.schema.secret.optional(),
+  WHATSAPP_MESSAGE_ENCRYPTION_KEY_FILE: Env.schema.string.optional(),
 
   // WhatsApp: mídias baixadas em disco
   WHATSAPP_MEDIA_PATH: Env.schema.string.optional(),

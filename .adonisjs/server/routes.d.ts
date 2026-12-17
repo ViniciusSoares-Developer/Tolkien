@@ -26,6 +26,7 @@ export type ScannedRoutes = {
     'whatsapp.chats.poll': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.history': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.read': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'whatsapp.chats.search': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.ai': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.chats.react': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
     'whatsapp.chats.transcribe': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue,'messageId': ParamValue} }
@@ -89,6 +90,7 @@ export type ScannedRoutes = {
     'whatsapp.media': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'whatsapp.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'whatsapp.chats.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'whatsapp.chats.search': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.calls.index': { paramsTuple?: []; params?: {} }
     'whatsapp.calls.recording': { paramsTuple: [ParamValue]; params: {'callId': ParamValue} }
     'whatsapp.calls.analysis': { paramsTuple: [ParamValue]; params: {'callId': ParamValue} }
@@ -116,6 +118,7 @@ export type ScannedRoutes = {
     'whatsapp.media': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'whatsapp.show': { paramsTuple: [ParamValue]; params: {'key': ParamValue} }
     'whatsapp.chats.show': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
+    'whatsapp.chats.search': { paramsTuple: [ParamValue,ParamValue]; params: {'key': ParamValue,'jid': ParamValue} }
     'whatsapp.calls.index': { paramsTuple?: []; params?: {} }
     'whatsapp.calls.recording': { paramsTuple: [ParamValue]; params: {'callId': ParamValue} }
     'whatsapp.calls.analysis': { paramsTuple: [ParamValue]; params: {'callId': ParamValue} }

@@ -27,6 +27,8 @@ import {
 } from 'baileys'
 import whatsappConfig from '#config/whatsapp'
 import { interactiveReply, REPLY_TYPES } from './interactive_reply.js'
+import { openOrNull, refOfRow, sealedContent } from './message_cipher.js'
+import { mergeLidChats, pendingLidPairs } from './chat_merge.js'
 import WhatsappSession, { type WhatsappSessionSettings } from '#models/whatsapp_session'
 import { getMediaInfo, mediaAbsolutePath } from './media_downloader.js'
 import { publish } from './whatsapp_pubsub.js'
@@ -74,6 +76,17 @@ function has<T extends object>(obj: T, field: keyof T) {
 }
 
 const normalize = (jid: string | null | undefined) => (jid ? jidNormalizedUser(jid) : '')
+
+const isLid = (jid: string) => jid.endsWith('@lid')
+const isPn = (jid: string) => jid.endsWith('@s.whatsapp.net')
+
+/** Par LID ↔ número válido a partir de dois JIDs em qualquer ordem. */
+function lidPair(a: string | null | undefined, b: string | null | undefined) {
+  const [x, y] = [normalize(a), normalize(b)]
+  if (isLid(x) && isPn(y)) return { lid: x, pn: y }
+  if (isPn(x) && isLid(y)) return { lid: y, pn: x }
+  return null
+}
 
 /** proto.WebMessageInfo.Status — o histórico às vezes traz o nome do enum ("PLAYED"). */
 const MESSAGE_STATUS: Record<string, number> = {
@@ -128,6 +141,21 @@ const stripNul = (value: string) => value.replaceAll('\u0000', '')
 /** JSON seguro para jsonb: Buffers em base64 e sem \u0000. */
 function toJsonb(value: unknown): string {
   return JSON.stringify(value, BufferJSON.replacer).replace(/\\u0000/g, '')
+}
+
+/**
+ * Linha de mensagem pronta para o banco: troca `text` e `raw` (abertos) pelas
+ * colunas criptografadas e pelo blind index do texto.
+ */
+function sealMessageRow({ text, raw, ...row }: Row): Row {
+  return {
+    ...row,
+    ...sealedContent(
+      refOfRow(row),
+      (text as string | null) ?? null,
+      (raw as string | null) ?? null
+    ),
+  }
 }
 
 /**
@@ -225,8 +253,7 @@ function publicContact(contact: Partial<Contact>) {
 }
 
 /** Chat no formato publicado no Pub/Sub (só os campos que vieram no evento). */
-function publicChat(chat: Partial<Chat>) {
-  const jid = normalize(chat.id)
+function publicChat(chat: Partial<Chat>, jid = normalize(chat.id)) {
   const pick = <K extends keyof Chat>(field: K) =>
     has(chat, field) ? (chat[field] ?? null) : undefined
   const num = <K extends keyof Chat>(field: K) => {
@@ -267,15 +294,27 @@ export async function loadStoredMessage(
   key: WAMessageKey
 ): Promise<proto.IMessage | undefined> {
   if (!key.remoteJid || !key.id) return undefined
+  // O chat pode estar gravado pelo número enquanto a chave vem pelo LID (ou o contrário).
+  const jids = [normalize(key.remoteJid), normalize(key.remoteJidAlt)].filter(Boolean)
+  const lids = jids.filter(isLid)
+  if (lids.length) {
+    const mapped = await db
+      .from('whatsapp_lid_mappings')
+      .where('session_key', sessionKey)
+      .whereIn('lid', lids)
+      .select('pn')
+    jids.push(...mapped.map((m) => m.pn as string))
+  }
   const row = await db
     .from('whatsapp_messages')
     .where('session_key', sessionKey)
-    .where('chat_jid', normalize(key.remoteJid))
+    .whereIn('chat_jid', jids)
     .where('message_id', key.id)
-    .select('raw')
+    .select('session_key', 'chat_jid', 'message_id', 'from_me', 'encrypted_raw')
     .first()
-  if (!row?.raw) return undefined
-  const message: WAMessage = JSON.parse(JSON.stringify(row.raw), BufferJSON.reviver)
+  const raw = row ? openOrNull('raw', refOfRow(row), row.encrypted_raw) : null
+  if (!raw) return undefined
+  const message: WAMessage = JSON.parse(raw, BufferJSON.reviver)
   return message.message ?? undefined
 }
 
@@ -296,6 +335,9 @@ export class WhatsappStore {
   private knownNewsletters = new Set<string>()
   private socket?: WASocket
   private meJid: string | null = null
+  /** LID → número, para gravar as conversas individuais sempre pelo número. */
+  private lidToPn = new Map<string, string>()
+  private lidMapReady?: Promise<void>
 
   private settings?: WhatsappSessionSettings
 
@@ -326,11 +368,57 @@ export class WhatsappStore {
     return this.socket?.user?.id ? normalize(this.socket.user.id) : this.meJid
   }
 
+  /**
+   * JID com que a conversa é gravada: o número, quando o vínculo com o LID é
+   * conhecido. Sem isso, a mesma pessoa vira dois chats (um pelo LID, outro
+   * pelo número), cada um com parte das mensagens e dos estados (fixado...).
+   */
+  private chatJid(jid: string | null | undefined) {
+    const normalized = normalize(jid)
+    return isLid(normalized) ? (this.lidToPn.get(normalized) ?? normalized) : normalized
+  }
+
+  /**
+   * Carrega os vínculos LID ↔ número na primeira gravação e junta os chats
+   * que ficaram duplicados antes (veja `chat_merge.ts`).
+   */
+  private loadLidMap() {
+    this.lidMapReady ??= (async () => {
+      const rows = await db
+        .from('whatsapp_lid_mappings')
+        .where('session_key', this.sessionKey)
+        .select('lid', 'pn')
+      for (const row of rows) if (isPn(row.pn)) this.lidToPn.set(row.lid, row.pn)
+      await this.mergeDuplicates()
+    })().catch((error) => {
+      this.lidMapReady = undefined
+      throw error
+    })
+    return this.lidMapReady
+  }
+
+  /** Junta no chat do número o que estiver gravado pelo LID (só vínculos `lids`, se informados). */
+  private async mergeDuplicates(lids?: string[]) {
+    const merged = await mergeLidChats(
+      this.sessionKey,
+      await pendingLidPairs(this.sessionKey, lids)
+    )
+    if (!merged.length) return
+    realtime.chatsChanged(this.sessionKey)
+    for (const { lid, pn } of merged) {
+      realtime.messagesChanged(this.sessionKey, lid)
+      realtime.messagesChanged(this.sessionKey, pn)
+    }
+  }
+
   /** Enfileira uma gravação; erros são logados e não travam a fila. */
   private enqueue(label: string, work: () => Promise<void>) {
-    this.queue = this.queue.then(work).catch((error) => {
-      logger.error({ err: error, key: this.sessionKey }, `whatsapp store: falha em ${label}`)
-    })
+    this.queue = this.queue
+      .then(() => this.loadLidMap())
+      .then(work)
+      .catch((error) => {
+        logger.error({ err: error, key: this.sessionKey }, `whatsapp store: falha em ${label}`)
+      })
     return this.queue
   }
 
@@ -411,17 +499,25 @@ export class WhatsappStore {
     on(
       'chats.upsert',
       (chats) => this.saveChats(chats),
-      (chats) => send('chats.upsert', chats.map(publicChat))
+      (chats) =>
+        send(
+          'chats.upsert',
+          chats.map((c) => publicChat(c, this.chatJid(c.id)))
+        )
     )
     on(
       'chats.update',
       (chats) => this.saveChats(chats),
-      (chats) => send('chats.update', chats.map(publicChat))
+      (chats) =>
+        send(
+          'chats.update',
+          chats.map((c) => publicChat(c, this.chatJid(c.id)))
+        )
     )
     on(
       'chats.delete',
       (jids) => this.deleteChats(jids),
-      (jids) => send('chats.delete', jids.map(normalize))
+      (jids) => send('chats.delete', [...new Set(jids.map((jid) => this.chatJid(jid)))])
     )
 
     on(
@@ -447,11 +543,11 @@ export class WhatsappStore {
         send(
           'messages.delete',
           'all' in data
-            ? { all: true, chatJid: normalize(data.jid) }
+            ? { all: true, chatJid: this.chatJid(data.jid) }
             : {
                 all: false,
                 keys: data.keys.map((k) => ({
-                  chatJid: normalize(k.remoteJid),
+                  chatJid: this.chatJid(k.remoteJid),
                   messageId: k.id,
                   fromMe: !!k.fromMe,
                 })),
@@ -512,7 +608,7 @@ export class WhatsappStore {
     ev.on('presence.update', ({ id, presences }) => {
       if (this.socket !== socket) return
       send('presence.update', {
-        chatJid: normalize(id),
+        chatJid: this.chatJid(id),
         presences: Object.entries(presences).map(([jid, p]) => ({
           jid: normalize(jid),
           presence: p.lastKnownPresence,
@@ -556,7 +652,7 @@ export class WhatsappStore {
           'call',
           calls.map((c) => ({
             id: c.id,
-            chatJid: normalize(c.chatId),
+            chatJid: this.chatJid(c.chatId),
             from: normalize(c.from),
             groupJid: c.groupJid ?? null,
             isVideo: !!c.isVideo,
@@ -599,6 +695,30 @@ export class WhatsappStore {
     ])
     await this.saveGroups(Object.values(all), { replaceParticipants: true })
     if (blocklist) await this.setBlocklist(blocklist.filter((j): j is string => !!j))
+    await this.resolveUnmappedLids(socket)
+  }
+
+  /**
+   * Chats gravados só pelo LID: pergunta ao Baileys se ele já conhece o
+   * número (os vínculos dele vêm também de consultas ao servidor). O que for
+   * descoberto é gravado e o chat vai para o número.
+   */
+  private async resolveUnmappedLids(socket: WASocket) {
+    const lidMapping = socket.signalRepository?.lidMapping
+    if (!lidMapping) return
+    const chats = await db
+      .from('whatsapp_chats')
+      .where('session_key', this.sessionKey)
+      .whereLike('jid', '%@lid')
+      .select('jid')
+    const pairs: { lid: string; pn: string }[] = []
+    for (const { jid } of chats) {
+      if (this.lidToPn.has(jid)) continue
+      const pn = await lidMapping.getPNForLID(jid).catch(() => null)
+      const pair = lidPair(jid, pn)
+      if (pair) pairs.push(pair)
+    }
+    await this.saveLidMappings(pairs)
   }
 
   /** Grava um lote de histórico (chamado pelo worker da fila). */
@@ -625,9 +745,16 @@ export class WhatsappStore {
   /* -------------------------------- LID <-> PN -------------------------------- */
 
   private async saveLidMappings(mappings: LIDMapping[]) {
-    const valid = mappings.filter((m) => m?.lid && m?.pn)
-    if (!valid.length) return
+    const valid = mappings
+      .map((m) => lidPair(m?.lid, m?.pn))
+      .filter((m): m is NonNullable<typeof m> => !!m)
+    // Só o que é novo (o mesmo vínculo chega em quase toda mensagem).
+    const fresh = valid.filter(({ lid, pn }) => this.lidToPn.get(lid) !== pn)
+    if (!fresh.length) return
+    await this.persistLidMappings(fresh)
+  }
 
+  private async persistLidMappings(valid: { lid: string; pn: string }[]) {
     await upsertMany(
       'whatsapp_lid_mappings',
       valid.map((m) => ({
@@ -648,6 +775,8 @@ export class WhatsappStore {
         .where('jid', normalize(lid))
         .update({ phone_number: normalize(pn), updated_at: new Date() })
     }
+    for (const { lid, pn } of valid) this.lidToPn.set(lid, pn)
+    await this.mergeDuplicates(valid.map((m) => m.lid))
     realtime.chatsChanged(this.sessionKey)
   }
 
@@ -676,6 +805,14 @@ export class WhatsappStore {
 
     await upsertMany('whatsapp_contacts', rows, ['session_key', 'jid'])
     if (rows.length) realtime.chatsChanged(this.sessionKey)
+
+    // Contato salvo pelo LID com o número (ou o contrário) também é vínculo.
+    await this.saveLidMappings(
+      contacts.flatMap((c) => {
+        const pair = lidPair(c.id, c.lid) ?? lidPair(c.id, c.phoneNumber)
+        return pair ? [pair] : []
+      })
+    )
   }
 
   /* ----------------------------------- Chats ---------------------------------- */
@@ -684,7 +821,7 @@ export class WhatsappStore {
     const rows = chats
       .filter((c) => c.id)
       .map((c) => {
-        const jid = c.id!
+        const jid = this.chatJid(c.id)
         const muteEnd = has(c, 'muteEndTime') ? toNumber(c.muteEndTime as number) : undefined
         const lastMessage = c.conversationTimestamp ?? c.lastMessageRecvTimestamp
 
@@ -719,7 +856,8 @@ export class WhatsappStore {
     if (rows.length) realtime.chatsChanged(this.sessionKey)
   }
 
-  private async deleteChats(jids: string[]) {
+  private async deleteChats(deleted: string[]) {
+    const jids = [...new Set(deleted.map((jid) => this.chatJid(jid)))]
     await db.transaction(async (trx) => {
       await trx
         .from('whatsapp_messages')
@@ -762,10 +900,14 @@ export class WhatsappStore {
 
     return {
       session_key: this.sessionKey,
-      chat_jid: normalize(key.remoteJid),
+      chat_jid: this.chatJid(key.remoteJid),
       message_id: key.id,
       from_me: !!key.fromMe,
-      sender_jid: key.fromMe ? this.me : normalize(key.participant || key.remoteJid),
+      sender_jid: key.fromMe
+        ? this.me
+        : key.participant
+          ? normalize(key.participant)
+          : this.chatJid(key.remoteJid),
       push_name: str(msg.pushName),
       type: isSystem ? 'system' : contentType,
       text: extractText(body) ?? null,
@@ -784,14 +926,22 @@ export class WhatsappStore {
     // Tipos de mídia desligados na conexão ("Não baixar mídias") ficam como "skipped".
     const { skipMediaTypes } = await this.getSettings()
     const skipMedia = new Set<string>(skipMediaTypes)
+    // A chave traz o outro JID da conversa (LID ou número): aprende o vínculo antes de gravar.
+    await this.saveLidMappings(
+      messages.flatMap((m) => {
+        const pair = lidPair(m.key?.remoteJid, m.key?.remoteJidAlt)
+        return pair ? [pair] : []
+      })
+    )
     const rows = messages
       .map((m) => this.mapMessage(m, fromHistory, skipMedia))
       .filter((r): r is Row => !!r)
     if (!rows.length) return rows
 
+    // `rows` mantém o texto aberto para o Pub/Sub e a IA; no banco vai criptografado.
     await upsertMany(
       'whatsapp_messages',
-      rows,
+      rows.map(sealMessageRow),
       ['session_key', 'chat_jid', 'message_id', 'from_me'],
       {
         // Status só avança (ex.: "lida" não volta para "entregue").
@@ -913,7 +1063,7 @@ export class WhatsappStore {
     return db
       .from('whatsapp_messages')
       .where('session_key', this.sessionKey)
-      .where('chat_jid', normalize(key.remoteJid))
+      .where('chat_jid', this.chatJid(key.remoteJid))
       .where('message_id', key.id!)
   }
 
@@ -922,7 +1072,7 @@ export class WhatsappStore {
     for (const { key, update } of updates) {
       if (!key.remoteJid || !key.id) continue
       const query = () => this.messageQuery(key).where('from_me', !!key.fromMe)
-      const chatJid = normalize(key.remoteJid)
+      const chatJid = this.chatJid(key.remoteJid)
       const change: MessageChange = { chatJid, messageId: key.id, fromMe: !!key.fromMe }
 
       // Apagada para todos
@@ -938,7 +1088,10 @@ export class WhatsappStore {
         const type = getContentType(content)
         const text = stripNul(extractText(type ? content?.[type] : undefined) ?? '') || null
         await query().update({
-          text,
+          ...sealedContent(
+            { sessionKey: this.sessionKey, chatJid, messageId: key.id, fromMe: !!key.fromMe },
+            text
+          ),
           edited_at: toDate(update.messageTimestamp) ?? new Date(),
           updated_at: new Date(),
         })
@@ -970,8 +1123,8 @@ export class WhatsappStore {
 
     // Conversa limpa
     if ('all' in data) {
-      await base().where('chat_jid', normalize(data.jid)).delete()
-      realtime.messagesChanged(this.sessionKey, normalize(data.jid))
+      await base().where('chat_jid', this.chatJid(data.jid)).delete()
+      realtime.messagesChanged(this.sessionKey, this.chatJid(data.jid))
       return
     }
 
@@ -979,11 +1132,11 @@ export class WhatsappStore {
       if (!key.remoteJid || !key.id) continue
       await this.markDeleted(
         base()
-          .where('chat_jid', normalize(key.remoteJid))
+          .where('chat_jid', this.chatJid(key.remoteJid))
           .where('message_id', key.id)
           .where('from_me', !!key.fromMe)
       )
-      realtime.messagesChanged(this.sessionKey, normalize(key.remoteJid))
+      realtime.messagesChanged(this.sessionKey, this.chatJid(key.remoteJid))
     }
   }
 
@@ -1005,8 +1158,10 @@ export class WhatsappStore {
     await query.update({
       deleted_at: now,
       updated_at: now,
-      text: null,
-      raw: null,
+      encrypted_text: null,
+      encrypted_transcript: null,
+      encrypted_raw: null,
+      text_blind_index: null,
       poll_options: null,
       media_type: null,
       media_mime: null,
@@ -1044,7 +1199,7 @@ export class WhatsappStore {
       })
       return {
         session_key: this.sessionKey,
-        chat_jid: normalize(key.remoteJid),
+        chat_jid: this.chatJid(key.remoteJid),
         message_id: key.id,
         voter_jid: voter,
         options: JSON.stringify(selected),
@@ -1089,7 +1244,7 @@ export class WhatsappStore {
       .filter((r) => r.key.remoteJid && r.key.id && r.receipt.userJid)
       .map(({ key, receipt }) => ({
         session_key: this.sessionKey,
-        chat_jid: normalize(key.remoteJid),
+        chat_jid: this.chatJid(key.remoteJid),
         message_id: key.id,
         user_jid: normalize(receipt.userJid),
         delivered_at: toDate(receipt.receiptTimestamp) ?? undefined,
@@ -1142,7 +1297,7 @@ export class WhatsappStore {
         : normalize(reactor?.participant || reactor?.remoteJid)
       if (!sender) continue
 
-      const chatJid = normalize(key.remoteJid)
+      const chatJid = this.chatJid(key.remoteJid)
 
       if (!reaction.text) {
         // Reação removida
@@ -1466,7 +1621,7 @@ export class WhatsappStore {
       session_key: this.sessionKey,
       label_id: association.labelId,
       type: 'messageId' in association ? 'message' : 'chat',
-      chat_jid: normalize(association.chatId),
+      chat_jid: this.chatJid(association.chatId),
       message_id: 'messageId' in association ? association.messageId : '',
     }
 
@@ -1499,7 +1654,7 @@ export class WhatsappStore {
       return {
         session_key: this.sessionKey,
         call_id: call.id,
-        chat_jid: normalize(call.chatId),
+        chat_jid: this.chatJid(call.chatId),
         from_jid: normalize(call.from),
         group_jid: str(call.groupJid),
         is_video: !!call.isVideo,

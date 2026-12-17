@@ -5,6 +5,7 @@ import { urlFor } from '~/client'
 import AppLayout from '~/layouts/app.vue'
 import { channels, reloadOnce, useRealtime } from '~/lib/realtime'
 import { useToast } from '@nuxt/ui/composables'
+import { requestJson } from '~/lib/http'
 import { callState, placeCall } from '~/lib/calls/store'
 import { videoSupported } from '~/lib/calls/media'
 import {
@@ -22,6 +23,7 @@ import {
   formatDateTime,
   formatDay,
   formatTime,
+  highlightSnippet,
 } from '~/lib/whatsapp'
 import { t } from '~/i18n'
 
@@ -98,6 +100,8 @@ const props = defineProps<{
   messages: Message[]
   hasMore: boolean
   limit: number
+  /** Message (row id) requested with ?message=, already loaded in `messages`. */
+  focusId: string | null
 }>()
 
 const key = props.connection.key
@@ -184,7 +188,8 @@ const chatRoute = (
 ) => urlFor(name, { key, jid: chatJid.value })
 
 onMounted(() => {
-  scrollToBottom()
+  if (props.focusId) focusMessage(props.focusId, 'auto')
+  else scrollToBottom()
   if (props.chat.unreadCount > 0 && canSend.value) {
     router.post(chatRoute('whatsapp.chats.read'), {}, { preserveScroll: true, preserveState: true })
   }
@@ -204,6 +209,123 @@ function loadMore() {
       preserveScroll: true,
       replace: true,
       onSuccess: () => nextTick(() => el && (el.scrollTop = el.scrollHeight - previousHeight)),
+    }
+  )
+}
+
+/* -------------------------------- Pesquisa -------------------------------- */
+
+type SearchResult = {
+  id: string
+  messageId: string
+  sender: string
+  type: string
+  snippet: string
+  sentAt: string | null
+}
+
+const searchOpen = ref(false)
+const searchQuery = ref('')
+const searchResults = ref<SearchResult[]>([])
+const searching = ref(false)
+const searchError = ref<string | null>(null)
+/** Result being shown in the conversation (-1 = none yet). */
+const activeResult = ref(-1)
+const showResultList = ref(true)
+const searchInput = ref<{ inputRef?: HTMLInputElement }>()
+const focusedId = ref<string | null>(null)
+const searchTerm = computed(() => searchQuery.value.trim())
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let focusTimer: ReturnType<typeof setTimeout> | undefined
+let searchSeq = 0
+
+function openSearch() {
+  searchOpen.value = true
+  nextTick(() => searchInput.value?.inputRef?.focus())
+}
+
+function closeSearch() {
+  clearTimeout(searchTimer)
+  searchSeq++
+  searchOpen.value = false
+  searchQuery.value = ''
+  searchResults.value = []
+  searchError.value = null
+  searching.value = false
+  activeResult.value = -1
+}
+
+watch(searchQuery, () => {
+  clearTimeout(searchTimer)
+  activeResult.value = -1
+  showResultList.value = true
+  searchError.value = null
+  const q = searchTerm.value
+  if (q.length < 2) {
+    searchSeq++
+    searchResults.value = []
+    searching.value = false
+    return
+  }
+  searching.value = true
+  searchTimer = setTimeout(() => runSearch(q), 300)
+})
+
+async function runSearch(q: string) {
+  const seq = ++searchSeq
+  try {
+    const url = `${urlFor('whatsapp.chats.search', { key, jid: chatJid.value })}?q=${encodeURIComponent(q)}`
+    const { data } = await requestJson<{ data: SearchResult[] }>('GET', url)
+    if (seq !== searchSeq) return
+    // Mais recentes primeiro: "mais antigo" avança na lista.
+    searchResults.value = data.sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''))
+  } catch (error) {
+    if (seq !== searchSeq) return
+    searchResults.value = []
+    searchError.value = (error as Error).message
+  } finally {
+    if (seq === searchSeq) searching.value = false
+  }
+}
+
+/** Shows result `index`; `step` moves from the current one (1 = older). */
+function selectResult(index: number) {
+  const total = searchResults.value.length
+  if (!total) return
+  activeResult.value = ((index % total) + total) % total
+  showResultList.value = false
+  goToMessage(searchResults.value[activeResult.value].id)
+}
+const stepResult = (direction: 1 | -1) =>
+  selectResult(activeResult.value < 0 ? 0 : activeResult.value + direction)
+
+/** Scrolls to the message and highlights it for a moment. */
+function focusMessage(id: string, behavior: ScrollBehavior = 'smooth') {
+  nextTick(() => {
+    const el = document.getElementById(`msg-${id}`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior })
+    focusedId.value = id
+    clearTimeout(focusTimer)
+    focusTimer = setTimeout(() => (focusedId.value = null), 2500)
+  })
+}
+
+/** Goes to a message, loading older messages from the server when needed. */
+function goToMessage(id: string) {
+  if (document.getElementById(`msg-${id}`)) return focusMessage(id)
+  router.get(
+    urlFor('whatsapp.chats.show', { key, jid: chatJid.value }),
+    { limit: props.limit, message: id },
+    {
+      only: ['messages', 'hasMore', 'limit', 'focusId'],
+      preserveState: true,
+      preserveScroll: true,
+      replace: true,
+      onSuccess: () => {
+        if (props.focusId === id) focusMessage(id)
+        else toast.add({ title: t('chat.search.tooOld'), color: 'warning' })
+      },
     }
   )
 }
@@ -475,6 +597,15 @@ const roleLabel = (role: string) =>
               />
             </UTooltip>
           </template>
+          <UTooltip :text="t('chat.search.open')">
+            <UButton
+              icon="i-lucide-search"
+              color="neutral"
+              :variant="searchOpen ? 'soft' : 'ghost'"
+              :aria-label="t('chat.search.open')"
+              @click="searchOpen ? closeSearch() : openSearch()"
+            />
+          </UTooltip>
           <UTooltip v-if="canSend" :text="t('chat.fetchOlderHint')">
             <UButton
               icon="i-lucide-history"
@@ -499,6 +630,110 @@ const roleLabel = (role: string) =>
 
     <template #body>
       <div class="flex h-full min-h-0 flex-col">
+        <!-- Pesquisa na conversa -->
+        <div v-if="searchOpen" class="border-b border-default bg-default px-3 py-2 sm:px-6">
+          <div class="flex items-center gap-1">
+            <UInput
+              ref="searchInput"
+              v-model="searchQuery"
+              icon="i-lucide-search"
+              :loading="searching"
+              :placeholder="t('chat.search.placeholder')"
+              :aria-label="t('chat.search.open')"
+              class="min-w-0 flex-1"
+              @keydown.enter.prevent="stepResult($event.shiftKey ? -1 : 1)"
+              @keydown.esc.prevent="closeSearch"
+            />
+            <span
+              v-if="searchResults.length"
+              class="px-1 text-xs whitespace-nowrap text-muted tabular-nums"
+            >
+              <template v-if="activeResult >= 0">
+                {{ activeResult + 1 }}/{{ searchResults.length }}
+              </template>
+              <template v-else>{{ t('chat.search.count', { n: searchResults.length }) }}</template>
+            </span>
+            <UTooltip :text="t('chat.search.older')">
+              <UButton
+                icon="i-lucide-chevron-up"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                :aria-label="t('chat.search.older')"
+                :disabled="!searchResults.length"
+                @click="stepResult(1)"
+              />
+            </UTooltip>
+            <UTooltip :text="t('chat.search.newer')">
+              <UButton
+                icon="i-lucide-chevron-down"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                :aria-label="t('chat.search.newer')"
+                :disabled="!searchResults.length"
+                @click="stepResult(-1)"
+              />
+            </UTooltip>
+            <UTooltip v-if="searchResults.length && !showResultList" :text="t('chat.search.list')">
+              <UButton
+                icon="i-lucide-list"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                :aria-label="t('chat.search.list')"
+                @click="showResultList = true"
+              />
+            </UTooltip>
+            <UTooltip :text="t('chat.search.close')">
+              <UButton
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                :aria-label="t('chat.search.close')"
+                @click="closeSearch"
+              />
+            </UTooltip>
+          </div>
+
+          <p v-if="searchError" class="mt-2 text-xs text-error">{{ searchError }}</p>
+          <p v-else-if="searchTerm.length < 2" class="mt-2 text-xs text-dimmed">
+            {{ t('chat.search.hint') }}
+          </p>
+          <p v-else-if="!searching && !searchResults.length" class="mt-2 text-xs text-muted">
+            {{ t('chat.search.none') }}
+          </p>
+          <ul
+            v-else-if="showResultList && searchResults.length"
+            class="mt-2 max-h-64 divide-y divide-default overflow-y-auto rounded-md ring-1 ring-default"
+          >
+            <li v-for="(r, i) in searchResults" :key="r.id">
+              <button
+                type="button"
+                class="block w-full px-3 py-2 text-start transition-colors hover:bg-elevated/60"
+                :class="i === activeResult && 'bg-elevated'"
+                @click="selectResult(i)"
+              >
+                <div class="flex items-center justify-between gap-3 text-xs">
+                  <span class="truncate font-medium text-highlighted">{{ r.sender }}</span>
+                  <span class="shrink-0 text-dimmed">{{ formatDateTime(r.sentAt) }}</span>
+                </div>
+                <p class="mt-0.5 line-clamp-2 text-sm text-muted">
+                  <template v-for="(part, j) in highlightSnippet(r.snippet)" :key="j">
+                    <mark
+                      v-if="part.mark"
+                      class="rounded-sm bg-primary/20 px-0.5 text-highlighted"
+                      >{{ part.text }}</mark
+                    >
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </p>
+              </button>
+            </li>
+          </ul>
+        </div>
+
         <!-- Mensagens -->
         <div
           ref="scroller"
@@ -545,6 +780,7 @@ const roleLabel = (role: string) =>
             <template v-for="m in group.items" :key="m.id">
               <div
                 v-if="m.type === 'system'"
+                :id="`msg-${m.id}`"
                 class="mx-auto max-w-[80%] rounded-full bg-default px-3 py-1 text-center text-xs text-muted ring-1 ring-default"
               >
                 {{ m.text ?? t('chat.groupNotice') }}
@@ -552,6 +788,7 @@ const roleLabel = (role: string) =>
 
               <div
                 v-else
+                :id="`msg-${m.id}`"
                 class="group/msg flex max-w-[85%] items-start gap-1 sm:max-w-[75%]"
                 :class="m.fromMe ? 'flex-row-reverse self-end' : 'self-start'"
               >
@@ -561,6 +798,7 @@ const roleLabel = (role: string) =>
                     m.fromMe
                       ? 'rounded-tr-sm bg-primary-50 ring-primary-200 dark:bg-primary-950 dark:ring-primary-900'
                       : 'rounded-tl-sm bg-default ring-default',
+                    focusedId === m.id && 'ring-2 ring-primary transition-shadow',
                   ]"
                 >
                   <p v-if="isGroup && !m.fromMe" class="text-xs font-semibold text-primary">

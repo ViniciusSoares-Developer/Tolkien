@@ -12,8 +12,12 @@ import env from '#start/env'
  *    + tipo + id), então copiar o valor de uma linha/sessão para outra faz a
  *    decriptação falhar.
  *
- * A chave vem de `WHATSAPP_ENCRYPTION_KEY` ou, se ela não estiver definida,
- * do arquivo em `WHATSAPP_ENCRYPTION_KEY_FILE` (usado no Docker).
+ * São duas chaves independentes (veja `KEY_SPECS`), cada uma lida da variável
+ * ou, se ela não estiver definida, do arquivo indicado em `*_FILE` (Docker):
+ *  - `session`: `WHATSAPP_ENCRYPTION_KEY`, credenciais e chaves das conexões
+ *    e chaves de API da IA (este arquivo);
+ *  - `message`: `WHATSAPP_MESSAGE_ENCRYPTION_KEY`, conteúdo e blind index das
+ *    mensagens (`message_cipher.ts`).
  */
 const ALGORITHM = 'aes-256-gcm'
 const VERSION = 'v1'
@@ -30,31 +34,47 @@ export const authAad = {
   transcriptionKey: (sessionKey: string) => `ai-transcription-key:${sessionKey}`,
 }
 
+/** As chaves do WhatsApp: variável com o valor e variável com o caminho do arquivo. */
+export const KEY_SPECS = {
+  session: {
+    env: 'WHATSAPP_ENCRYPTION_KEY',
+    file: 'WHATSAPP_ENCRYPTION_KEY_FILE',
+    label: 'chave das sessões',
+  },
+  message: {
+    env: 'WHATSAPP_MESSAGE_ENCRYPTION_KEY',
+    file: 'WHATSAPP_MESSAGE_ENCRYPTION_KEY_FILE',
+    label: 'chave das mensagens',
+  },
+} as const
+
+export type KeyKind = keyof typeof KEY_SPECS
+export const KEY_KINDS = Object.keys(KEY_SPECS) as KeyKind[]
+
 export type KeySource = { type: 'env' } | { type: 'file'; path: string }
 
 /** De onde a chave em uso é lida, e o valor em base64. */
-export function resolveKey(): { value: string; source: KeySource } {
-  const fromEnv = env.get('WHATSAPP_ENCRYPTION_KEY')?.release().trim()
+export function resolveKey(kind: KeyKind = 'session'): { value: string; source: KeySource } {
+  const spec = KEY_SPECS[kind]
+  const fromEnv = env.get(spec.env)?.release().trim()
   if (fromEnv) return { value: fromEnv, source: { type: 'env' } }
 
-  const path = env.get('WHATSAPP_ENCRYPTION_KEY_FILE')?.trim()
+  const path = env.get(spec.file)?.trim()
   if (path) {
     let value: string
     try {
       value = readFileSync(path, 'utf8').trim()
     } catch (error) {
-      throw new Error(`WHATSAPP_ENCRYPTION_KEY_FILE: não foi possível ler ${path}`, {
-        cause: error,
-      })
+      throw new Error(`${spec.file}: não foi possível ler ${path}`, { cause: error })
     }
     if (value) return { value, source: { type: 'file', path } }
   }
 
-  throw new Error('Defina WHATSAPP_ENCRYPTION_KEY ou WHATSAPP_ENCRYPTION_KEY_FILE')
+  throw new Error(`Defina ${spec.env} ou ${spec.file}. Gere com: node ace generate:whatsapp-key`)
 }
 
 /** Converte uma chave em base64 para Buffer, validando o tamanho. */
-export function parseKey(base64: string, name = 'WHATSAPP_ENCRYPTION_KEY'): Buffer {
+export function parseKey(base64: string, name: string = KEY_SPECS.session.env): Buffer {
   const key = Buffer.from(base64.trim(), 'base64')
   if (key.length !== KEY_LENGTH) {
     throw new Error(

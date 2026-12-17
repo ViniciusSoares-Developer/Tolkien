@@ -4,9 +4,16 @@ import WhatsappAiSetting from '#models/whatsapp_ai_setting'
 import { sendStoredMedia } from '#services/whatsapp/media_response'
 import whatsapp from '#services/whatsapp/whatsapp_service'
 import calls from '#services/whatsapp/whatsapp_calls'
-import { getChat, getConnection, listMessages } from '#services/whatsapp/whatsapp_queries'
+import {
+  getChat,
+  getConnection,
+  listMessages,
+  messagePosition,
+  searchMessages,
+} from '#services/whatsapp/whatsapp_queries'
 import { pollValidator, reactionValidator, sendMessageValidator } from '#validators/whatsapp'
 import {
+  chatSearchValidator,
   transcribeMessageValidator,
   translateMessageValidator,
   updateChatValidator,
@@ -15,6 +22,10 @@ import { transcribeMessage, translateMessage } from '#services/whatsapp/message_
 import { t } from '#i18n/index'
 
 const PAGE_SIZE = 50
+const MAX_LIMIT = 1000
+/** Mensagens mais recentes carregadas além da mensagem em foco. */
+const FOCUS_MARGIN = 10
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Um chat do WhatsApp: mensagens, envio, reações, enquetes, histórico
@@ -29,10 +40,22 @@ export default class WhatsappChatsController {
     const chat = connection ? await getChat(key, chatJid) : null
     if (!connection || !chat) return response.redirect().toRoute('whatsapp.show', { key })
 
-    const limit = Math.min(
+    let limit = Math.min(
       Math.max(Number(request.input('limit', PAGE_SIZE)) || PAGE_SIZE, 1),
-      1000
+      MAX_LIMIT
     )
+
+    // ?message=<id da linha>: carrega mensagens até ela, para a tela rolar até lá.
+    const focus = String(request.input('message', ''))
+    let focusId: string | null = null
+    if (UUID.test(focus)) {
+      const position = await messagePosition(key, chatJid, focus)
+      if (position !== null && position <= MAX_LIMIT) {
+        limit = Math.max(limit, Math.min(position + FOCUS_MARGIN, MAX_LIMIT))
+        focusId = focus
+      }
+    }
+
     const { messages, hasMore } = await listMessages(key, chatJid, limit)
 
     return inertia.render('whatsapp/chat', {
@@ -47,7 +70,19 @@ export default class WhatsappChatsController {
       messages,
       hasMore,
       limit,
+      focusId,
     })
+  }
+
+  /** Busca textual nas mensagens deste chat (JSON). */
+  async search({ params, request }: HttpContext) {
+    const { q } = await request.validateUsing(chatSearchValidator)
+    const data = await searchMessages(params.key as string, {
+      q,
+      chatJid: decodeURIComponent(params.jid),
+      limit: 100,
+    })
+    return { data }
   }
 
   /** Liga/desliga a "Utilização de IA" do chat. */

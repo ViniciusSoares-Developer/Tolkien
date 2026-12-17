@@ -140,6 +140,12 @@ const routes = {
     tokens: [[0,"whatsapp"],[1,"key"],[0,"chats"],[1,"jid"],[0,"read"]],
     types: placeholder as Registry['whatsapp.chats.read']['types'],
   },
+  'whatsapp.chats.search': {
+    methods: ["GET","HEAD"],
+    pattern: '/whatsapp/:key/chats/:jid/search',
+    tokens: [[0,"whatsapp"],[1,"key"],[0,"chats"],[1,"jid"],[0,"search"]],
+    types: placeholder as Registry['whatsapp.chats.search']['types'],
+  },
   'whatsapp.chats.ai': {
     methods: ["PUT"],
     pattern: '/whatsapp/:key/chats/:jid/ai',

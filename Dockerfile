@@ -42,7 +42,8 @@ ENV NODE_ENV=production \
   PORT=3333 \
   LOG_LEVEL=info \
   WHATSAPP_MEDIA_PATH=storage/whatsapp \
-  WHATSAPP_ENCRYPTION_KEY_FILE=/app/secrets/whatsapp_encryption_key
+  WHATSAPP_ENCRYPTION_KEY_FILE=/app/secrets/whatsapp_encryption_key \
+  WHATSAPP_MESSAGE_ENCRYPTION_KEY_FILE=/app/secrets/whatsapp_message_encryption_key
 
 # FFmpeg só é necessário para áudio/vídeo em ligações (baileys-voip).
 # Para incluir: docker build --build-arg WITH_FFMPEG=true .

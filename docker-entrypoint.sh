@@ -9,10 +9,9 @@ if [ -z "${APP_KEY}" ]; then
   node ace generate:key
 fi
 
-if [ -z "${WHATSAPP_ENCRYPTION_KEY}" ]; then
-  echo "WHATSAPP_ENCRYPTION_KEY is not set. Generating a new key..."
-  node ace generate:whatsapp-key
-fi
+# Chaves do WhatsApp (sessões e mensagens): gera só as que faltam, nos arquivos
+# de WHATSAPP_*_KEY_FILE (volume de secrets). As que já existem são mantidas.
+node ace generate:whatsapp-key --missing
 
 echo "Running migrations..."
 node ace migration:run --force

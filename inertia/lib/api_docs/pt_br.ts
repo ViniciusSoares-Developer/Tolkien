@@ -1169,7 +1169,7 @@ const sections: Section[] = [
             type: 'string',
             required: true,
             description:
-              'Termos da busca (2 a 200 caracteres). Aceita "frase exata", -excluir e or. Plural e conjugação são considerados ("boletos" acha "boleto").',
+              'Termos da busca (2 a 200 caracteres). Aceita "frase exata", -excluir e or. O plural é considerado ("boletos" acha "boleto"); conjugações e prefixos não.',
           },
           { name: 'chatJid', type: 'string', description: 'Limita a busca a um chat.' },
           {
@@ -1192,14 +1192,17 @@ const sections: Section[] = [
                 sender: 'Maria Souza',
                 type: 'conversation',
                 snippet: 'Oi, preciso da «segunda» «via» do «boleto» de dezembro',
-                rank: 0.0991,
+                rank: 1,
                 sentAt: '2026-12-14T13:20:05.000Z',
               },
             ],
             meta: { q: 'segunda via boleto', limit: 50 },
           },
         },
-        notes: ['snippet: trecho da mensagem com os termos encontrados entre « e ».'],
+        notes: [
+          'snippet: trecho da mensagem com os termos encontrados entre « e ».',
+          'Os resultados são as mensagens mais recentes que atendem a busca, ordenadas por rank (relevância).',
+        ],
       },
       {
         id: 'messages-read',

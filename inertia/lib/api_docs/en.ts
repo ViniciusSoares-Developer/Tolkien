@@ -595,7 +595,7 @@ const sections: Section[] = [
             type: 'string',
             required: true,
             description:
-              'Search terms (2 to 200 characters). Accepts "exact phrase", -exclude and or. Plurals and word forms are considered (in Portuguese, "boletos" finds "boleto").',
+              'Search terms (2 to 200 characters). Accepts "exact phrase", -exclude and or. Plurals are considered ("boletos" finds "boleto"); verb forms and prefixes are not.',
           },
           { name: 'chatJid', type: 'string', description: 'Limits the search to one chat.' },
           {
@@ -618,14 +618,17 @@ const sections: Section[] = [
                 sender: 'Mary Smith',
                 type: 'conversation',
                 snippet: 'Oi, preciso da «segunda» «via» do «boleto» de dezembro',
-                rank: 0.0991,
+                rank: 1,
                 sentAt: '2026-12-14T13:20:05.000Z',
               },
             ],
             meta: { q: 'segunda via boleto', limit: 50 },
           },
         },
-        notes: ['snippet: excerpt of the message with the matched terms between « and ».'],
+        notes: [
+          'snippet: excerpt of the message with the matched terms between « and ».',
+          'Results are the most recent matching messages, ordered by rank (relevance).',
+        ],
       },
       {
         id: 'messages-read',

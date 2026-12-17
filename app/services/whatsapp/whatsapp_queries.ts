@@ -16,6 +16,8 @@ import WhatsappPollVote from '#models/whatsapp_poll_vote'
 import WhatsappSession from '#models/whatsapp_session'
 import cache, { waCache } from '#services/cache_service'
 import { interactiveReply, REPLY_TYPES, type InteractiveReply } from './interactive_reply.js'
+import { BLIND_INDEX_COLUMN, openOrNull, termHash } from './message_cipher.js'
+import { matchesSearch, parseSearch, rankText, snippetOf } from './message_search.js'
 import whatsapp from './whatsapp_service.js'
 import { currentLocale, t } from '#i18n/index'
 
@@ -217,9 +219,20 @@ async function queryChats(
     .leftJoin('whatsapp_newsletters as n', (j) =>
       j.on('n.session_key', 'ch.session_key').andOn('n.jid', 'ch.jid')
     )
+    // A mesma pessoa pode estar na agenda pelo LID: o nome vale para o chat do número.
     .joinRaw(
       `LEFT JOIN LATERAL (
-        SELECT m.text, m.type, m.from_me, m.media_type, m.deleted_at
+        SELECT ac.name, ac.notify, ac.verified_name
+        FROM whatsapp_lid_mappings mp
+        JOIN whatsapp_contacts ac ON ac.session_key = mp.session_key AND ac.jid = mp.lid
+        WHERE mp.session_key = ch.session_key AND mp.pn = ch.jid
+        ORDER BY ac.name IS NULL, ac.notify IS NULL
+        LIMIT 1
+      ) ac ON true`
+    )
+    .joinRaw(
+      `LEFT JOIN LATERAL (
+        SELECT m.message_id, m.encrypted_text, m.type, m.from_me, m.media_type, m.deleted_at
         FROM whatsapp_messages m
         WHERE m.session_key = ch.session_key AND m.chat_jid = ch.jid
         ORDER BY m.sent_at DESC NULLS LAST, m.id DESC
@@ -235,6 +248,8 @@ async function queryChats(
           .whereILike('ch.name', `%${search}%`)
           .orWhereILike('c.name', `%${search}%`)
           .orWhereILike('c.notify', `%${search}%`)
+          .orWhereILike('ac.name', `%${search}%`)
+          .orWhereILike('ac.notify', `%${search}%`)
           .orWhereILike('g.subject', `%${search}%`)
           .orWhereILike('n.name', `%${search}%`)
           .orWhereILike('ch.jid', `%${search}%`)
@@ -252,10 +267,12 @@ async function queryChats(
       'ch.last_message_at',
       'ch.ai_enabled',
       db.raw(
-        'COALESCE(g.subject, n.name, c.name, c.notify, ch.name, c.verified_name) as display_name'
+        `COALESCE(g.subject, n.name, c.name, ac.name, c.notify, ac.notify, ch.name,
+          c.verified_name, ac.verified_name) as display_name`
       ),
       'g.community_jid',
-      'lm.text as last_text',
+      'lm.message_id as last_message_id',
+      'lm.encrypted_text as last_encrypted_text',
       'lm.type as last_type',
       'lm.from_me as last_from_me',
       'lm.media_type as last_media_type',
@@ -275,7 +292,18 @@ async function queryChats(
     aiEnabled: !!r.ai_enabled,
     lastMessage: r.last_type
       ? {
-          text: r.last_deleted_at ? t('chat.messageDeleted') : (r.last_text as string | null),
+          text: r.last_deleted_at
+            ? t('chat.messageDeleted')
+            : openOrNull(
+                'text',
+                {
+                  sessionKey,
+                  chatJid: r.jid,
+                  messageId: r.last_message_id,
+                  fromMe: !!r.last_from_me,
+                },
+                r.last_encrypted_text
+              ),
           type: r.last_type as string,
           mediaType: r.last_media_type as string | null,
           fromMe: !!r.last_from_me,
@@ -487,23 +515,46 @@ async function listChatsByJid(sessionKey: string, chatJid: string) {
 /** Marcadores do trecho encontrado em `snippet` (a tela destaca o que está entre eles). */
 export const HIGHLIGHT = { start: '«', stop: '»' } as const
 
+/** Candidatos lidos do banco por resultado pedido, quando há frase exata a conferir. */
+const PHRASE_CANDIDATES_FACTOR = 4
+const MAX_CANDIDATES = 1000
+
 /**
- * Busca nas mensagens pelo índice `search_vector` (tsvector, português).
- * Aceita a sintaxe de busca na web: `"frase exata"`, `palavra -excluir`, `a or b`.
+ * Busca nas mensagens pelo blind index (`text_blind_index`, HMAC dos termos).
+ * O texto é criptografado: o banco filtra pelos HMACs dos termos e a aplicação
+ * descriptografa os candidatos para conferir frases exatas, montar o trecho e
+ * ordenar. Aceita `"frase exata"`, `palavra -excluir` e `a or b`; o plural é
+ * considerado (veja `message_search.ts`), mas não prefixos nem conjugações.
  */
 export async function searchMessages(
   sessionKey: string,
   { q, chatJid, limit = 50 }: { q: string; chatJid?: string; limit?: number }
 ) {
-  const query = "websearch_to_tsquery('portuguese', ?)"
-  const rows = await db
+  const search = parseSearch(q)
+  if (!search.clauses.length) return []
+
+  const hashes = (terms: string[]) => terms.map((term) => termHash(sessionKey, term))
+  const hasPhrases = search.clauses.some((c) => c.phrases.length)
+  const candidates = hasPhrases ? Math.min(limit * PHRASE_CANDIDATES_FACTOR, MAX_CANDIDATES) : limit
+
+  const found = await db
     .from('whatsapp_messages as m')
     .where('m.session_key', sessionKey)
     .whereNull('m.deleted_at')
-    .whereRaw(`m.search_vector @@ ${query}`, [q])
+    .where((w) => {
+      for (const clause of search.clauses) {
+        w.orWhere((c) => {
+          c.whereRaw(`m.${BLIND_INDEX_COLUMN} @> ?::text[]`, [hashes(clause.required)])
+          if (clause.excluded.length) {
+            c.whereRaw(`NOT (m.${BLIND_INDEX_COLUMN} && ?::text[])`, [hashes(clause.excluded)])
+          }
+        })
+      }
+    })
     .if(chatJid, (b) => b.where('m.chat_jid', chatJid!))
     .select(
       'm.id',
+      'm.session_key',
       'm.message_id',
       'm.chat_jid',
       'm.from_me',
@@ -511,14 +562,24 @@ export async function searchMessages(
       'm.push_name',
       'm.type',
       'm.sent_at',
-      db.raw(`ts_headline('portuguese', coalesce(m.text, ''), ${query}, ?) as snippet`, [
-        q,
-        `StartSel=${HIGHLIGHT.start}, StopSel=${HIGHLIGHT.stop}, MaxWords=35, MinWords=12`,
-      ]),
-      db.raw(`ts_rank(m.search_vector, ${query}) as rank`, [q])
+      'm.encrypted_text'
     )
-    .orderByRaw('rank DESC, m.sent_at DESC NULLS LAST')
-    .limit(limit)
+    .orderByRaw('m.sent_at DESC NULLS LAST, m.id DESC')
+    .limit(candidates)
+
+  const rows = found
+    .map((r) => {
+      const text = openOrNull(
+        'text',
+        { sessionKey, chatJid: r.chat_jid, messageId: r.message_id, fromMe: !!r.from_me },
+        r.encrypted_text
+      )
+      return { ...r, text }
+    })
+    .filter((r): r is typeof r & { text: string } => !!r.text && matchesSearch(r.text, search))
+    .map((r) => ({ ...r, rank: rankText(r.text, search) }))
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, limit)
 
   const names = await resolveNames(sessionKey, [
     ...rows.map((r) => r.chat_jid as string),
@@ -536,10 +597,32 @@ export async function searchMessages(
       ? t('chat.you')
       : (r.push_name as string | null) || nameOf(r.sender_jid ?? ''),
     type: r.type as string,
-    snippet: r.snippet as string,
-    rank: Number(r.rank),
+    snippet: snippetOf(r.text, search, { start: HIGHLIGHT.start, stop: HIGHLIGHT.stop }),
+    rank: r.rank,
     sentAt: iso(r.sent_at),
   }))
+}
+
+/**
+ * Posição da mensagem (pelo id da linha) na lista do chat, contando da mais
+ * recente (1 = a última). Usa a mesma ordem de `listMessages`; `null` se a
+ * mensagem não é deste chat.
+ */
+export async function messagePosition(sessionKey: string, chatJid: string, rowId: string) {
+  const result = await db.rawQuery(
+    `SELECT count(*)::int AS position
+     FROM whatsapp_messages m,
+       (SELECT sent_at, id FROM whatsapp_messages
+        WHERE id = :rowId AND session_key = :sessionKey AND chat_jid = :chatJid) t
+     WHERE m.session_key = :sessionKey AND m.chat_jid = :chatJid
+       AND CASE WHEN t.sent_at IS NULL
+         THEN m.sent_at IS NOT NULL OR m.id >= t.id
+         ELSE m.sent_at IS NOT NULL AND (m.sent_at, m.id) >= (t.sent_at, t.id)
+       END`,
+    { rowId, sessionKey, chatJid }
+  )
+  const position = Number(result.rows[0]?.position ?? 0)
+  return position > 0 ? position : null
 }
 
 export function listMessages(sessionKey: string, chatJid: string, limit: number) {
@@ -571,7 +654,15 @@ async function queryMessages(sessionKey: string, chatJid: string, limit: number)
     WhatsappPollVote.forSession(sessionKey).where(inChat).whereIn('message_id', ids),
     WhatsappMessage.forChat(sessionKey, chatJid)
       .whereIn('message_id', quotedIds)
-      .select('message_id', 'text', 'type', 'sender_jid', 'from_me'),
+      .select(
+        'session_key',
+        'chat_jid',
+        'message_id',
+        'encrypted_text',
+        'type',
+        'sender_jid',
+        'from_me'
+      ),
   ])
 
   // Respostas a botões/listas: qual opção foi escolhida (o `id` que o bot usa).
@@ -583,7 +674,7 @@ async function queryMessages(sessionKey: string, chatJid: string, limit: number)
         'id',
         replyRows.map((m) => m.id)
       )
-      .select('id', 'raw')
+      .select('id', 'session_key', 'chat_jid', 'message_id', 'from_me', 'encrypted_raw')
     for (const m of withRaw) {
       const reply = interactiveReply(m.toWAMessage())
       if (reply) replies.set(m.id, reply)

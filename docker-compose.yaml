@@ -91,8 +91,10 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
 
       # WhatsApp
-      # Vazia = o container gera uma no primeiro start e guarda no volume app_secrets
+      # Chaves das sessões e das mensagens (uma diferente da outra).
+      # Vazias = o container gera no primeiro start e guarda no volume app_secrets
       WHATSAPP_ENCRYPTION_KEY: ${WHATSAPP_ENCRYPTION_KEY:-}
+      WHATSAPP_MESSAGE_ENCRYPTION_KEY: ${WHATSAPP_MESSAGE_ENCRYPTION_KEY:-}
       WHATSAPP_MEDIA_PATH: storage/whatsapp
       WHATSAPP_DOWNLOAD_HISTORY_MEDIA: ${WHATSAPP_DOWNLOAD_HISTORY_MEDIA:-true}
       WHATSAPP_MEDIA_MAX_MB: ${WHATSAPP_MEDIA_MAX_MB:-100}

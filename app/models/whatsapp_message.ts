@@ -8,16 +8,20 @@ import WhatsappChat from '#models/whatsapp_chat'
 import WhatsappMessageReaction from '#models/whatsapp_message_reaction'
 import WhatsappMessageReceipt from '#models/whatsapp_message_receipt'
 import WhatsappPollVote from '#models/whatsapp_poll_vote'
+import { openOrNull, seal, type MessageRef } from '#services/whatsapp/message_cipher'
 
 export type WhatsappMediaType = 'image' | 'video' | 'audio' | 'document' | 'sticker'
 export type WhatsappMediaStatus = 'pending' | 'downloaded' | 'skipped' | 'failed'
 
 /**
- * Mensagem salva (sem criptografia). Única por
- * `(session_key, chat_jid, message_id, from_me)`.
+ * Mensagem salva. Única por `(session_key, chat_jid, message_id, from_me)`.
  *
  * - `status`: 0 erro, 1 pendente, 2 enviada, 3 entregue, 4 lida, 5 ouvida.
- * - `raw`: o `WAMessage` completo do Baileys; use `toWAMessage()`.
+ * - O conteúdo fica criptografado (`message_cipher.ts`): leia por `text`,
+ *   `transcript` e `toWAMessage()`. Eles precisam de `session_key`,
+ *   `chat_jid`, `message_id` e `from_me` na linha: inclua essas colunas
+ *   quando usar `select`.
+ * - `textBlindIndex`: HMACs dos termos do texto, usados pela busca.
  * - Mídias ficam em disco (`mediaPath`, relativo a `WHATSAPP_MEDIA_PATH`).
  */
 export default class WhatsappMessage extends compose(WhatsappMessageSchema, withSession) {
@@ -37,9 +41,42 @@ export default class WhatsappMessage extends compose(WhatsappMessageSchema, with
   @column(jsonColumn)
   declare reactionCounts: Record<string, number> | null
 
-  /** Mensagem original do Baileys, em JSON com Buffers codificados. */
-  @column({ ...jsonColumn, serializeAs: null })
-  declare raw: Record<string, unknown> | null
+  @column({ serializeAs: null })
+  declare encryptedText: string | null
+
+  @column({ serializeAs: null })
+  declare encryptedTranscript: string | null
+
+  /** Mensagem original do Baileys (JSON com Buffers codificados), criptografada. */
+  @column({ serializeAs: null })
+  declare encryptedRaw: string | null
+
+  @column({ serializeAs: null })
+  declare textBlindIndex: string[] | null
+
+  /** Identificação da mensagem usada no AAD do conteúdo criptografado. */
+  get ref(): MessageRef {
+    return {
+      sessionKey: this.sessionKey,
+      chatJid: this.chatJid,
+      messageId: this.messageId,
+      fromMe: this.fromMe,
+    }
+  }
+
+  /** Texto principal (descriptografado). */
+  get text(): string | null {
+    return openOrNull('text', this.ref, this.encryptedText)
+  }
+
+  /** Transcrição do áudio (null = não transcrito; "" = sem fala). */
+  get transcript(): string | null {
+    return openOrNull('transcript', this.ref, this.encryptedTranscript)
+  }
+
+  set transcript(value: string | null) {
+    this.encryptedTranscript = seal('transcript', this.ref, value)
+  }
 
   /** Mensagens de um chat. */
   static forChat(sessionKey: string, chatJid: string) {
@@ -93,8 +130,9 @@ export default class WhatsappMessage extends compose(WhatsappMessageSchema, with
 
   /** Reconstrói o `WAMessage` original (com Buffers) a partir do `raw`. */
   toWAMessage(): WAMessage | undefined {
-    if (!this.raw) return undefined
-    return JSON.parse(JSON.stringify(this.raw), BufferJSON.reviver) as WAMessage
+    const raw = openOrNull('raw', this.ref, this.encryptedRaw)
+    if (!raw) return undefined
+    return JSON.parse(raw, BufferJSON.reviver) as WAMessage
   }
 
   chat() {

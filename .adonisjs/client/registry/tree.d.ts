@@ -82,6 +82,7 @@ export interface ApiDefinition {
       poll: typeof routes['whatsapp.chats.poll']
       history: typeof routes['whatsapp.chats.history']
       read: typeof routes['whatsapp.chats.read']
+      search: typeof routes['whatsapp.chats.search']
       ai: typeof routes['whatsapp.chats.ai']
       react: typeof routes['whatsapp.chats.react']
       transcribe: typeof routes['whatsapp.chats.transcribe']

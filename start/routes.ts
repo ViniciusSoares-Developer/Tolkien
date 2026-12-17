@@ -59,6 +59,7 @@ router
         router.post('/poll', [controllers.WhatsappChats, 'poll']).as('poll')
         router.post('/history', [controllers.WhatsappChats, 'history']).as('history')
         router.post('/read', [controllers.WhatsappChats, 'read']).as('read')
+        router.get('/search', [controllers.WhatsappChats, 'search']).as('search')
         router.put('/ai', [controllers.WhatsappChats, 'ai']).as('ai')
         router.post('/messages/:messageId/react', [controllers.WhatsappChats, 'react']).as('react')
         router

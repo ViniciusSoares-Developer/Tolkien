@@ -30,6 +30,7 @@ import {
   formatDateTime,
   formatPhone,
   formatRelative,
+  highlightSnippet,
 } from '~/lib/whatsapp'
 import { t } from '~/i18n'
 
@@ -371,18 +372,6 @@ function testAi() {
 }
 function removeAi() {
   router.delete(urlFor('whatsapp.ai.delete', { key: key.value }), { preserveScroll: true })
-}
-
-/** Divide o trecho da busca nas partes destacadas («...») e normais. */
-function highlight(snippet: string) {
-  return snippet
-    .split(/(«[^»]*»)/)
-    .filter(Boolean)
-    .map((part) =>
-      part.startsWith('«') && part.endsWith('»')
-        ? { text: part.slice(1, -1), mark: true }
-        : { text: part, mark: false }
-    )
 }
 
 /* ---------------------------- Abas e filtros ------------------------------ */
@@ -1065,7 +1054,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
           <ul v-if="messageResults.length" class="divide-y divide-default">
             <li v-for="r in messageResults" :key="r.id">
               <ULink
-                :to="urlFor('whatsapp.chats.show', { key: connection.key, jid: r.chatJid })"
+                :to="`${urlFor('whatsapp.chats.show', { key: connection.key, jid: r.chatJid })}?message=${r.id}`"
                 class="block px-4 py-3 transition-colors hover:bg-elevated/60"
               >
                 <div class="flex items-center justify-between gap-3 text-sm">
@@ -1074,7 +1063,7 @@ const labelColor = (color: number | null) => `hsl(${((color ?? 0) * 37) % 360} 6
                 </div>
                 <p class="mt-0.5 line-clamp-2 text-sm text-muted">
                   <span class="text-toned">{{ r.sender }}:</span>
-                  <template v-for="(part, i) in highlight(r.snippet)" :key="i">
+                  <template v-for="(part, i) in highlightSnippet(r.snippet)" :key="i">
                     <mark v-if="part.mark" class="rounded bg-primary/15 px-0.5 text-highlighted">{{
                       part.text
                     }}</mark>

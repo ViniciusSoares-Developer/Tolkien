@@ -86,6 +86,18 @@ export function formatPhone(phone: string | null) {
   return br ? `+55 (${br[1]}) ${br[2]}-${br[3]}` : `+${phone}`
 }
 
+/** Splits a search snippet into highlighted («...») and plain parts. */
+export function highlightSnippet(snippet: string) {
+  return snippet
+    .split(/(«[^»]*»)/)
+    .filter(Boolean)
+    .map((part) =>
+      part.startsWith('«') && part.endsWith('»')
+        ? { text: part.slice(1, -1), mark: true }
+        : { text: part, mark: false }
+    )
+}
+
 export function formatBytes(bytes: number | null) {
   if (!bytes) return ''
   const units = ['B', 'KB', 'MB', 'GB', 'TB']

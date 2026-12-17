@@ -436,7 +436,7 @@ export class WhatsappMessageReceiptSchema extends BaseModel {
 }
 
 export class WhatsappMessageSchema extends BaseModel {
-  static $columns = ['chatJid', 'createdAt', 'deletedAt', 'editedAt', 'fromMe', 'id', 'mediaError', 'mediaFileName', 'mediaMime', 'mediaPath', 'mediaSize', 'mediaStatus', 'mediaType', 'messageId', 'pollOptions', 'pushName', 'quotedMessageId', 'raw', 'reactionCounts', 'searchVector', 'senderJid', 'sentAt', 'serverId', 'sessionKey', 'status', 'text', 'transcript', 'type', 'updatedAt', 'views'] as const
+  static $columns = ['chatJid', 'createdAt', 'deletedAt', 'editedAt', 'encryptedRaw', 'encryptedText', 'encryptedTranscript', 'fromMe', 'id', 'mediaError', 'mediaFileName', 'mediaMime', 'mediaPath', 'mediaSize', 'mediaStatus', 'mediaType', 'messageId', 'pollOptions', 'pushName', 'quotedMessageId', 'reactionCounts', 'senderJid', 'sentAt', 'serverId', 'sessionKey', 'status', 'textBlindIndex', 'type', 'updatedAt', 'views'] as const
   $columns = WhatsappMessageSchema.$columns
   @column()
   declare chatJid: string
@@ -446,6 +446,12 @@ export class WhatsappMessageSchema extends BaseModel {
   declare deletedAt: DateTime | null
   @column.dateTime()
   declare editedAt: DateTime | null
+  @column()
+  declare encryptedRaw: string | null
+  @column()
+  declare encryptedText: string | null
+  @column()
+  declare encryptedTranscript: string | null
   @column()
   declare fromMe: boolean
   @column({ isPrimary: true })
@@ -473,11 +479,7 @@ export class WhatsappMessageSchema extends BaseModel {
   @column()
   declare quotedMessageId: string | null
   @column()
-  declare raw: any | null
-  @column()
   declare reactionCounts: any | null
-  @column()
-  declare searchVector: string | null
   @column()
   declare senderJid: string | null
   @column.dateTime()
@@ -489,9 +491,7 @@ export class WhatsappMessageSchema extends BaseModel {
   @column()
   declare status: number | null
   @column()
-  declare text: string | null
-  @column()
-  declare transcript: string | null
+  declare textBlindIndex: any | null
   @column()
   declare type: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
